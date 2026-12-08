@@ -49,7 +49,7 @@ describe('the whole site in Slovak', () => {
     renderSk(<App />, '/projects');
     expect(screen.getByRole('heading', { name: 'Zamestnanie' })).toBeInTheDocument();
     expect(screen.getAllByText('Ťažká časť:')).toHaveLength(2);
-    expect(screen.getAllByRole('link', { name: 'Zobraziť na GitHube →' })).toHaveLength(3);
+    expect(screen.getAllByRole('link', { name: 'Zobraziť na GitHube →' })).toHaveLength(3); // the ERPNext card has no repo
   });
 
   test('the casino and JozefPay speak Slovak', () => {

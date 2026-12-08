@@ -34,6 +34,26 @@ export const PROJECTS = [
     ],
   },
   {
+    // TODO(Jozef): Slovak texts (sk) are English placeholders until you translate them.
+    name: 'erp.waldhauser.sk',
+    context: {
+      en: "Bachelor's thesis, Unicorn University, 2026",
+      sk: "Bachelor's thesis, Unicorn University, 2026",
+    },
+    description: {
+      en: "ERPNext running on my own Kubernetes cluster: a landing page and three tenants sharing the same cluster. It is the multi-tenant setup behind my bachelor's thesis, which compares deployment strategies (Recreate, Ramped, Blue/Green, Canary, A/B testing, Shadow) by how much downtime each one causes the tenants that share a cluster.",
+      sk: "ERPNext running on my own Kubernetes cluster: a landing page and three tenants sharing the same cluster. It is the multi-tenant setup behind my bachelor's thesis, which compares deployment strategies (Recreate, Ramped, Blue/Green, Canary, A/B testing, Shadow) by how much downtime each one causes the tenants that share a cluster.",
+    },
+    stack: {
+      en: 'ERPNext, MariaDB · NGINX landing page · self-hosted Kubernetes, Traefik, ArgoCD',
+      sk: 'ERPNext, MariaDB · NGINX landing page · self-hosted Kubernetes, Traefik, ArgoCD',
+    },
+    links: [
+      { label: { en: 'Open ERPNext', sk: 'Open ERPNext' }, href: 'https://erp.waldhauser.sk' },
+      { label: { en: 'Read the thesis', sk: 'Read the thesis' }, href: 'https://theses.cz/id/kcpm3j/?lang=en' },
+    ],
+  },
+  {
     name: 'biot-shutter',
     context: { en: 'School IoT project, team, 2024', sk: 'Školský IoT projekt, tím, 2024' },
     description: {

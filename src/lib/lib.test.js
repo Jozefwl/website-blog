@@ -4,6 +4,7 @@ import { fetchMetrics, normalizeNodes } from './metrics.js';
 import { fetchStatus, ledsForUnit } from './status.js';
 import { buildMailto } from './mailto.js';
 import { createConsentStore } from './consent.js';
+import { badgeUrls } from './badges.js';
 
 describe('isoWeek (values from the old site function)', () => {
   test.each([
@@ -101,5 +102,30 @@ describe('consent store', () => {
     const store = createConsentStore(storage);
     expect(store.isAccepted()).toBe(false);
     expect(() => store.accept()).not.toThrow();
+  });
+});
+
+describe('Uptime Kuma badges', () => {
+  test('status: a single green/red pill with the given words', () => {
+    const { status } = badgeUrls(19, { online: 'ONLINE', offline: 'OFFLINE', uptime: 'UPTIME 24H' });
+    const url = new URL(status);
+    expect(url.origin + url.pathname).toBe('https://monitoring.waldoserver.top/api/badge/19/status');
+    expect(Object.fromEntries(url.searchParams)).toEqual({
+      style: 'for-the-badge',
+      label: '',
+      upLabel: 'ONLINE',
+      downLabel: 'OFFLINE',
+      upColor: '16a34a',
+      downColor: 'dc2626',
+    });
+  });
+
+  test('uptime: last 24 h, dark label, blue value', () => {
+    const { uptime } = badgeUrls(10, { online: 'ONLINE', offline: 'OFFLINE', uptime: 'UPTIME 24H' });
+    const url = new URL(uptime);
+    expect(url.pathname).toBe('/api/badge/10/uptime/24');
+    expect(url.searchParams.get('label')).toBe('UPTIME 24H');
+    expect(url.searchParams.get('labelColor')).toBe('0d1017');
+    expect(url.searchParams.get('color')).toBe('4f7cff');
   });
 });

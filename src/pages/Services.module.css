@@ -19,3 +19,33 @@
   padding: 0;
   list-style: none;
 }
+
+/* Show / Hide diagrams (both pipeline graphs and their titles) */
+.toggleRow {
+  display: flex;
+  justify-content: center;
+  margin: 0 0 32px;
+}
+
+.toggle {
+  padding: 7px 16px;
+  font-family: var(--font-display);
+  font-size: 0.75rem;
+  letter-spacing: 0.06em;
+  color: var(--text);
+  background: linear-gradient(180deg, var(--steel-700), var(--steel-800));
+  border: 1px solid var(--steel-400);
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.toggle:hover,
+.toggle:focus-visible {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.toggle[aria-expanded='true'] {
+  border-color: var(--accent);
+}
+

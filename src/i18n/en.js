@@ -72,6 +72,13 @@ export default {
     release: 'How a release ships',
     visitor: 'What a visitor hits',
     live: 'Live',
+    badgeOnline: 'ONLINE',
+    badgeOffline: 'OFFLINE',
+    badgeUptime: 'UPTIME 24H',
+    statusAlt: '{name} status',
+    uptimeAlt: '{name} uptime (24 h)',
+    showDiagram: 'Show diagrams',
+    hideDiagram: 'Hide diagrams',
   },
   contact: {
     title: 'Contact Me',

@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, useNavigate } from 'react-router';
 import { describe, expect, test, vi } from 'vitest';
@@ -75,17 +75,57 @@ describe('Services', () => {
       </MemoryRouter>,
     );
 
-  test('services: both flows in order', () => {
+  // Pipeline graphs: one list item per stage; each holds the stage name and its job (name + note).
+  function pipeline(title) {
+    const show = screen.queryByRole('button', { name: 'Show diagrams' });
+    if (show) fireEvent.click(show);
+    const section = screen.getByRole('heading', { name: title }).closest('section');
+    return within(section)
+      .getAllByRole('listitem')
+      .map((li) => ({
+        stage: li.querySelector('[data-stage]').textContent,
+        job: li.querySelector('[data-job]').textContent,
+        passed: !!li.querySelector('[data-status="passed"]'),
+      }));
+  }
+
+  test('services: both diagrams and their titles are hidden behind one button', () => {
     renderServices();
-    const release = screen.getByRole('heading', { name: 'How a release ships' }).closest('section');
-    const steps = within(release).getAllByRole('listitem').map((li) => li.textContent);
-    ['Run workflow', 'GitHub Actions runner', 'Harbor', 'git commit', 'ArgoCD'].forEach((title, i) => expect(steps[i]).toMatch(new RegExp(`^${title}`)));
-    const visitor = screen.getByRole('heading', { name: 'What a visitor hits' }).closest('section');
-    expect(within(visitor).getAllByRole('listitem').map((li) => li.textContent)).toEqual([
-      expect.stringMatching(/^Cloudflare/),
-      expect.stringMatching(/^Traefik/),
-      expect.stringMatching(/^k3s · 2 nodes/),
-    ]);
+    const button = screen.getByRole('button', { name: 'Show diagrams' });
+    expect(button).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByRole('heading', { name: 'How a release ships' })).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'What a visitor hits' })).toBeNull();
+    fireEvent.click(button);
+    expect(button).toHaveAttribute('aria-expanded', 'true');
+    expect(button).toHaveTextContent('Hide diagrams');
+    expect(screen.getByRole('heading', { name: 'How a release ships' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'What a visitor hits' })).toBeInTheDocument();
+    fireEvent.click(button);
+    expect(screen.queryByRole('heading', { name: 'How a release ships' })).toBeNull();
+  });
+
+  test('services: the whole service row is one link (name, note and badges)', () => {
+    renderServices();
+    const link = screen.getByRole('link', { name: 'ERPNext' });
+    expect(link).toHaveAttribute('href', 'https://erp.waldhauser.sk');
+    expect(link).toHaveTextContent('landing page');
+    expect(link.querySelectorAll('img')).toHaveLength(2);
+    expect(link.parentElement.tagName).toBe('LI');
+  });
+
+  test('services: the release pipeline, stage by stage', () => {
+    renderServices();
+    const stages = pipeline('How a release ships');
+    expect(stages.map((s) => s.stage)).toEqual(['Trigger', 'Build', 'Registry', 'GitOps', 'Deploy']);
+    expect(stages.map((s) => s.job)).toEqual(['Run workflow', 'GitHub Actions runner', 'Harbor', 'git commit', 'ArgoCD']);
+    expect(stages.every((s) => s.passed)).toBe(true);
+  });
+
+  test('services: the visitor path, stage by stage, with the 3-node cluster', () => {
+    renderServices();
+    const stages = pipeline('What a visitor hits');
+    expect(stages.map((s) => s.stage)).toEqual(['Edge', 'Ingress', 'Cluster']);
+    expect(stages.map((s) => s.job)).toEqual(['Cloudflare', 'Traefik', 'k3s · 3 nodes']);
   });
 
   test('services: every live link present', () => {
@@ -97,11 +137,15 @@ describe('Services', () => {
     }
   });
 
-  test('services: LEDs only where a monitor exists', () => {
-    renderServices({ monitors: [{ id: 10, status: 'down' }] });
-    expect(screen.getByRole('img', { name: 'ERPNext: off' })).toBeInTheDocument();
-    const rene = screen.getByRole('link', { name: /rrautodoprava\.sk/ }).closest('li');
-    expect(within(rene).queryByRole('img')).toBeNull();
+  test('services: monitored rows show live Uptime Kuma badges (status + 24 h uptime)', () => {
+    renderServices();
+    const row = (name) => screen.getByRole('link', { name }).closest('li');
+    const srcs = (name) => [...row(name).querySelectorAll('img')].map((img) => new URL(img.src).pathname);
+    expect(srcs('ERPNext')).toEqual(['/api/badge/10/status', '/api/badge/10/uptime/24']);
+    expect(srcs('rrautodoprava.sk')).toEqual(['/api/badge/19/status', '/api/badge/19/uptime/24']);
+    expect(srcs('Status page')).toEqual([]); // no monitor, no badge
+    expect(within(row('ERPNext')).getByRole('img', { name: 'ERPNext status' })).toBeInTheDocument();
+    expect(within(row('ERPNext')).getByRole('img', { name: 'ERPNext uptime (24 h)' })).toBeInTheDocument();
   });
 
   test('services: links only to the public allow-list, no IP addresses', () => {
@@ -122,14 +166,14 @@ describe('Projects', () => {
       </MemoryRouter>,
     );
 
-  test('projects: day job first, then the three curated cards', () => {
+  test('projects: day job first, then the four curated cards', () => {
     renderProjects();
     const dayJob = screen.getByRole('heading', { name: 'Day job' });
     const cards = screen.getAllByRole('article');
     expect(dayJob.compareDocumentPosition(cards[0]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.getByText('Swissgrid · eSett · TenneT')).toBeInTheDocument();
-    expect(cards).toHaveLength(3);
-    expect(cards.map((c) => c.querySelector('h3').textContent)).toEqual(['waldhauser.sk', 'biot-shutter', 'rrautodoprava.sk']);
+    expect(cards).toHaveLength(4);
+    expect(cards.map((c) => c.querySelector('h3').textContent)).toEqual(['waldhauser.sk', 'erp.waldhauser.sk', 'biot-shutter', 'rrautodoprava.sk']);
   });
 
   test('projects: dropped repos are gone', () => {
@@ -145,15 +189,23 @@ describe('Projects', () => {
       expect(card.children).toHaveLength(5); // header, description, hard part, stack, links
     }
     // rrautodoprava.sk has no hard part: its row is an empty, hidden placeholder.
-    const rene = screen.getAllByRole('article')[2];
+    const rene = screen.getAllByRole('article')[3];
     expect(rene.children[2]).toBeEmptyDOMElement();
     expect(rene.children[2]).toHaveAttribute('aria-hidden', 'true');
   });
 
   test('projects: rrautodoprava.sk lists GitHub first, the live site below it', () => {
     renderProjects();
-    const rene = screen.getAllByRole('article')[2];
+    const rene = screen.getAllByRole('article')[3];
     expect([...rene.querySelectorAll('a')].map((a) => a.textContent)).toEqual(['View on GitHub →', 'Open the site →']);
+  });
+
+  test('projects: the ERPNext card is about the bachelor thesis and links to both', () => {
+    renderProjects();
+    const erp = screen.getAllByRole('article')[1];
+    expect(erp).toHaveTextContent(/bachelor's thesis/i);
+    expect(erp.querySelector('a[href="https://erp.waldhauser.sk"]')).not.toBeNull();
+    expect(erp.querySelector('a[href="https://theses.cz/id/kcpm3j/?lang=en"]')).not.toBeNull();
   });
 
   test('projects: links', () => {

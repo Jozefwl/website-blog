@@ -72,6 +72,13 @@ export default {
     release: 'Ako sa dodáva release',
     visitor: 'K čomu sa dostane návštevník',
     live: 'Online',
+    badgeOnline: 'ONLINE',
+    badgeOffline: 'OFFLINE',
+    badgeUptime: 'UPTIME 24H',
+    statusAlt: '{name} status',
+    uptimeAlt: '{name} uptime (24 h)',
+    showDiagram: 'Show diagrams',
+    hideDiagram: 'Hide diagrams',
   },
   contact: {
     title: 'Kontaktujte ma',
