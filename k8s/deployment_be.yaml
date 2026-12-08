@@ -45,7 +45,15 @@ spec:
             - name: UPTIME_KUMA_SLUG
               value: "waldhauser-services"
             - name: NODE_LABELS_JSON
-              value: '{"192.168.0.119":{"name":"MSi Server","cpuLabel":"i7-8750H CPU","memLabel":"16Gi RAM"},"192.168.0.136":{"name":"Toughbook CF-19","cpuLabel":"i5-3320M CPU","memLabel":"16Gi RAM"}}'
+              # Node IP -> label map lives only in the cluster (not in Git, not synced by ArgoCD):
+              #   kubectl create configmap backend-node-labels -n apps \
+              #     --from-literal=NODE_LABELS_JSON='{"<node-ip>":{"name":"…","cpuLabel":"…","memLabel":"…"}}'
+              # Optional: without it the pod still starts and nodes show as "Node 1", "Node 2", …
+              valueFrom:
+                configMapKeyRef:
+                  name: backend-node-labels
+                  key: NODE_LABELS_JSON
+                  optional: true
           resources:
             requests:
               cpu: 64m

@@ -2,6 +2,7 @@ const express = require('express');
 const axios = require('axios');
 const { createStatusFetcher } = require('./status');
 const { resolveClientIp, createRateLimiter } = require('./rateLimit');
+const { parseNodeInfo, groupByInstance } = require('./nodes');
 const app = express();
 const port = 5000;
 
@@ -25,61 +26,6 @@ let metricsCachedAt = 0;
 const cpuQuery = '100 - (avg by (instance) (rate(node_cpu_seconds_total{mode="idle",job="node-exporter"}[5m]))) * 100';
 const memQuery = '100 * (1 - (node_memory_MemAvailable_bytes{job="node-exporter"} / node_memory_MemTotal_bytes{job="node-exporter"}))';
 
-function parseNodeInfo(value) {
-  if (!value) {
-    return {};
-  }
-
-  try {
-    const parsed = JSON.parse(value);
-    return parsed && typeof parsed === 'object' ? parsed : {};
-  } catch (error) {
-    console.warn('NODE_LABELS_JSON is invalid JSON; using fallback labels.');
-    return {};
-  }
-}
-
-function getNodeInfo(instance) {
-  const ip = instance?.split(':')[0];
-  return NODE_INFO[ip] || { name: ip || instance, cpuLabel: 'CPU', memLabel: 'RAM' };
-}
-
-function groupByInstance(cpuResults, memResults) {
-  const nodes = {};
-
-  for (const item of cpuResults) {
-    const instance = item.metric.instance;
-    const info = getNodeInfo(instance);
-    nodes[instance] = {
-      instance,
-      name: info.name,
-      cpuLabel: info.cpuLabel,
-      memLabel: info.memLabel,
-      cpu: parseFloat(item.value[1]),
-    };
-  }
-
-  for (const item of memResults) {
-    const instance = item.metric.instance;
-    const info = getNodeInfo(instance);
-    if (!nodes[instance]) {
-      nodes[instance] = {
-        instance,
-        name: info.name,
-        cpuLabel: info.cpuLabel,
-        memLabel: info.memLabel,
-      };
-    }
-    nodes[instance].memory = parseFloat(item.value[1]);
-  }
-
-  // `instance` is the node's LAN address (e.g. 192.168.x.x:9100); don't publish it.
-  // The frontend only needs a stable key, so the display name stands in for it.
-  return Object.values(nodes)
-    .sort((a, b) => a.name.localeCompare(b.name))
-    .map((node) => ({ ...node, instance: node.name }));
-}
-
 async function fetchMetrics() {
   if (metricsCache && Date.now() - metricsCachedAt < METRICS_TTL_MS) {
     return metricsCache;
@@ -93,7 +39,7 @@ async function fetchMetrics() {
     ]);
 
     metricsCache = {
-      nodes: groupByInstance(cpuRes.data.data.result, memRes.data.data.result),
+      nodes: groupByInstance(cpuRes.data.data.result, memRes.data.data.result, NODE_INFO),
     };
     metricsCachedAt = Date.now();
     return metricsCache;

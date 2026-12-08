@@ -5,7 +5,7 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev --ignore-scripts
 
-COPY server.js status.js rateLimit.js ./
+COPY server.js status.js rateLimit.js nodes.js ./
 
 EXPOSE 5000
 
