@@ -1,18 +1,16 @@
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: backend-green
+  name: backend
   namespace: apps
   labels:
     app: backend
-    env: green
     version: 1.5.0
 spec:
   replicas: 2
   selector:
     matchLabels:
       app: backend
-      env: green
   strategy:
     type: RollingUpdate
     rollingUpdate:
@@ -22,7 +20,6 @@ spec:
     metadata:
       labels:
         app: backend
-        env: green
         version: 1.5.0
     spec:
       imagePullSecrets:
