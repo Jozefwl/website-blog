@@ -263,6 +263,19 @@ describe('Contact', () => {
     expect(onSend).toHaveBeenCalledWith(expect.stringContaining('Name:%20Jo%0A%0AMessage:%0AHi'));
   });
 
+  test('the email is a mailto link and can be copied', async () => {
+    const user = userEvent.setup(); // gives jsdom a clipboard
+    render(
+      <MemoryRouter>
+        <Contact />
+      </MemoryRouter>,
+    );
+    expect(screen.getByRole('link', { name: 'jozef@waldhauser.sk' })).toHaveAttribute('href', 'mailto:jozef@waldhauser.sk');
+    await user.click(screen.getByRole('button', { name: 'Copy' }));
+    expect(await screen.findByRole('button', { name: 'Copied' })).toBeInTheDocument();
+    expect(await navigator.clipboard.readText()).toBe('jozef@waldhauser.sk');
+  });
+
   test('empty form does not send', async () => {
     const onSend = vi.fn();
     render(

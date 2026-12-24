@@ -83,10 +83,13 @@ export default {
   contact: {
     title: 'Kontaktujte ma',
     intro: 'Prosím, neváhajte ma kontaktovať!',
+    copy: 'Kopírovať',
+    copied: 'Skopírované',
     formTitle: 'Pošlite mi správu',
     name: 'Meno:',
     message: 'Správa:',
     submit: 'Potvrdiť',
+    mailNote: 'Otvorí váš e-mailový program s vyplnenou správou.',
   },
   notFound: {
     title: 'Jednotka nenájdená',

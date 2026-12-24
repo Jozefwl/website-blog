@@ -83,10 +83,13 @@ export default {
   contact: {
     title: 'Contact Me',
     intro: 'Please feel free to contact me!',
+    copy: 'Copy',
+    copied: 'Copied',
     formTitle: 'Send Me a Message',
     name: 'Name:',
     message: 'Message:',
     submit: 'Submit',
+    mailNote: 'Opens your email app with the message filled in.',
   },
   notFound: {
     title: 'Unit not found',

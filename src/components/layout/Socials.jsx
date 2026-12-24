@@ -1,6 +1,6 @@
 import styles from './Socials.module.css';
 
-const SOCIALS = [
+export const SOCIALS = [
   { href: 'https://www.linkedin.com/in/jozef-waldhauser-337779220/', logo: '/logo/linkedin.png', name: 'LinkedIn', className: 'linkedin' },
   { href: 'https://www.youtube.com/channel/UCpAI1PeZgrrca3H8JqOdMBQ', logo: '/logo/youtube.png', name: 'YouTube', className: 'youtube' },
   { href: 'https://github.com/Jozefwl', logo: '/logo/github.png', name: 'GitHub', className: 'github' },
