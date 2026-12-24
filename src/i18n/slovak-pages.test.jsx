@@ -52,6 +52,16 @@ describe('the whole site in Slovak', () => {
     expect(screen.getAllByRole('link', { name: 'Zobraziť na GitHube →' })).toHaveLength(3); // the ERPNext card has no repo
   });
 
+  test('the ERPNext project card is Slovak', () => {
+    renderSk(<App />, '/projects');
+    const card = screen.getByRole('heading', { name: 'erp.waldhauser.sk' }).closest('article');
+    expect(card).toHaveTextContent('Bakalárska práca, Unicorn University, 2026');
+    expect(card).toHaveTextContent(/bežiaci na mojom vlastnom Kubernetes clustri/);
+    expect(card).toHaveTextContent('NGINX úvodná stránka');
+    expect(within(card).getByRole('link', { name: 'Otvoriť ERPNext →' })).toBeInTheDocument();
+    expect(within(card).getByRole('link', { name: 'Prečítať prácu →' })).toBeInTheDocument();
+  });
+
   test('the casino and JozefPay speak Slovak', () => {
     vi.useFakeTimers();
     renderSk(<Casino storage={null} gatewayRng={() => 0} />, '/casino');

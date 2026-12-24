@@ -34,23 +34,22 @@ export const PROJECTS = [
     ],
   },
   {
-    // TODO(Jozef): Slovak texts (sk) are English placeholders until you translate them.
     name: 'erp.waldhauser.sk',
     context: {
       en: "Bachelor's thesis, Unicorn University, 2026",
-      sk: "Bachelor's thesis, Unicorn University, 2026",
+      sk: 'Bakalárska práca, Unicorn University, 2026',
     },
     description: {
       en: "ERPNext running on my own Kubernetes cluster: a landing page and three tenants sharing the same cluster. It is the multi-tenant setup behind my bachelor's thesis, which compares deployment strategies (Recreate, Ramped, Blue/Green, Canary, A/B testing, Shadow) by how much downtime each one causes the tenants that share a cluster.",
-      sk: "ERPNext running on my own Kubernetes cluster: a landing page and three tenants sharing the same cluster. It is the multi-tenant setup behind my bachelor's thesis, which compares deployment strategies (Recreate, Ramped, Blue/Green, Canary, A/B testing, Shadow) by how much downtime each one causes the tenants that share a cluster.",
+      sk: 'ERPNext bežiaci na mojom vlastnom Kubernetes clustri: úvodná stránka a tri tenanty, ktoré zdieľajú ten istý cluster. Je to multi-tenant riešenie, na ktorom stojí moja bakalárska práca. Tá porovnáva stratégie nasadzovania (Recreate, Ramped, Blue/Green, Canary, A/B testovanie, Shadow) podľa toho, aký dlhý výpadok spôsobia tenantom, ktoré zdieľajú cluster.',
     },
     stack: {
       en: 'ERPNext, MariaDB · NGINX landing page · self-hosted Kubernetes, Traefik, ArgoCD',
-      sk: 'ERPNext, MariaDB · NGINX landing page · self-hosted Kubernetes, Traefik, ArgoCD',
+      sk: 'ERPNext, MariaDB · NGINX úvodná stránka · self-hosted Kubernetes, Traefik, ArgoCD',
     },
     links: [
-      { label: { en: 'Open ERPNext', sk: 'Open ERPNext' }, href: 'https://erp.waldhauser.sk' },
-      { label: { en: 'Read the thesis', sk: 'Read the thesis' }, href: 'https://theses.cz/id/kcpm3j/?lang=en' },
+      { label: { en: 'Open ERPNext', sk: 'Otvoriť ERPNext' }, href: 'https://erp.waldhauser.sk' },
+      { label: { en: 'Read the thesis', sk: 'Prečítať prácu' }, href: 'https://theses.cz/id/kcpm3j/?lang=en' },
     ],
   },
   {
