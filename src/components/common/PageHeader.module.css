@@ -16,14 +16,37 @@
 .plate {
   flex: 1;
   min-width: 0;
-  padding: 20px 16px 22px;
-  text-align: center;
+  padding: 12px 16px 16px;
 }
 
-.plate h1 {
-  margin: 8px 0 0;
+/* Label strip above the screen: unit sticker and its command. */
+.labels {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+
+.command {
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  color: #c3c9d4;
+}
+
+/* Recessed display, like the console unit in the rack. */
+.screen {
+  padding: 16px;
+  text-align: center;
+  background: linear-gradient(180deg, #0c0e13, #12151c);
+  border: 1px solid #000;
+  border-radius: 4px;
+  box-shadow: inset 0 2px 10px rgba(0, 0, 0, 0.9), 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+
+.screen h1 {
+  margin: 0;
   color: #f1f3f7;
-  text-shadow: 0 2px 0 rgba(0, 0, 0, 0.55);
+  text-shadow: 0 0 18px rgba(79, 124, 255, 0.55);
 }
 
 .ear {
@@ -81,15 +104,18 @@
 }
 
 .subtitle {
-  margin: 10px 0 0;
-  color: #d3d8e2;
+  margin: 8px 0 0;
+  color: #aab1be;
   font-size: 1.1rem;
-  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.6);
 }
 
 @media (max-width: 600px) {
   .plate {
-    padding: 16px 10px 18px;
+    padding: 10px 10px 12px;
+  }
+
+  .screen {
+    padding: 12px 8px;
   }
 
   .ear {
@@ -100,5 +126,12 @@
     left: calc(50% - 6px);
     width: 12px;
     height: 12px;
+  }
+}
+
+/* Smallest phones: the longest title word must still fit the screen. */
+@media (max-width: 360px) {
+  .screen h1 {
+    font-size: 1.4rem;
   }
 }
