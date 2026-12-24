@@ -25,6 +25,9 @@ export function ServicesView() {
           onClick={() => setDiagrams((v) => !v)}
         >
           {t(diagrams ? 'services.hideDiagram' : 'services.showDiagram')}
+          <svg className={styles.chevron} viewBox="0 0 16 16" aria-hidden="true">
+            <path d="M3.5 6l4.5 4.5L12.5 6" />
+          </svg>
         </button>
       </div>
       {diagrams && (

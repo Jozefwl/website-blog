@@ -52,6 +52,13 @@ describe('the whole site in Slovak', () => {
     expect(screen.getAllByRole('link', { name: 'Zobraziť na GitHube →' })).toHaveLength(3); // the ERPNext card has no repo
   });
 
+  test('the diagrams button on Services is Slovak', () => {
+    renderSk(<App />, '/services');
+    const button = screen.getByRole('button', { name: 'Zobraziť diagramy' });
+    fireEvent.click(button);
+    expect(button).toHaveAccessibleName('Skryť diagramy');
+  });
+
   test('the ERPNext project card is Slovak', () => {
     renderSk(<App />, '/projects');
     const card = screen.getByRole('heading', { name: 'erp.waldhauser.sk' }).closest('article');

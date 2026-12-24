@@ -77,8 +77,8 @@ export default {
     badgeUptime: 'UPTIME 24H',
     statusAlt: '{name} status',
     uptimeAlt: '{name} uptime (24 h)',
-    showDiagram: 'Show diagrams',
-    hideDiagram: 'Hide diagrams',
+    showDiagram: 'Zobraziť diagramy',
+    hideDiagram: 'Skryť diagramy',
   },
   contact: {
     title: 'Kontaktujte ma',
