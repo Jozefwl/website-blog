@@ -72,3 +72,12 @@
   border-radius: 4px;
   box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.06), 0 0 12px rgba(79, 124, 255, 0.18);
 }
+
+/* Small screens: badges always go below the text, so long and short notes give the same layout. */
+@media (max-width: 600px) {
+  .row {
+    flex-direction: column;
+    flex-wrap: nowrap;
+    align-items: flex-start;
+  }
+}
