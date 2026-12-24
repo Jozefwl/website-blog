@@ -25,12 +25,10 @@
   --cab-depth: calc(640 * var(--mm));
   --depth: calc(520 * var(--mm)); /* server chassis depth */
 
-  /* Materials: greyscale textures tinted by a colour underneath (multiply). */
+  /* Materials: greyscale textures tinted by a colour underneath (multiply).
+     Brushed metal (faceplates, ears) is shared with the page headers: see tokens.css. */
   --powder: url('/textures/powder-coat.webp');
-  --brushed: url('/textures/brushed-metal.webp');
   --cab-color: #24272d; /* black powder coat after multiply */
-  --metal-color: #5b6271; /* dark anodised faceplate */
-  --ear-color: #8d95a5;
 
   position: relative;
   padding: 24px 0 72px;

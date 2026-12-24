@@ -14,6 +14,11 @@
   --steel-400: #4a5368;
   --steel-highlight: rgba(255, 255, 255, 0.06);
 
+  /* Brushed metal: greyscale texture tinted by a colour underneath (multiply) */
+  --brushed: url('/textures/brushed-metal.webp');
+  --metal-color: #5b6271; /* dark anodised faceplate */
+  --ear-color: #8d95a5;
+
   /* Text */
   --text: #e6e9ef;
   --text-muted: #8b93a7;
