@@ -9,7 +9,8 @@
 }
 
 .enter {
-  animation: page-enter 150ms ease-out both;
+  /* not "both": a finished fade that still applies would keep dialogs under the navbar */
+  animation: page-enter 150ms ease-out backwards;
 }
 
 @keyframes page-enter {
