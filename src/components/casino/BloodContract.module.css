@@ -1,0 +1,95 @@
+/* Old paper inside the white JozefPay window. Colours come from here, not from the site's theme. */
+.paper {
+  --blood: #8b0d12;
+  --ink: #3a2413;
+
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  min-height: 380px;
+  margin: 18px;
+  padding: 26px 22px 14px;
+  color: var(--ink);
+  text-align: center;
+  background: radial-gradient(circle at 50% 40%, #f6e8c6 0%, #ecd6a4 65%, #cfae72 100%);
+  border: 1px solid #b08d52;
+  border-radius: 3px;
+  box-shadow: 0 3px 12px rgba(58, 36, 19, 0.3);
+}
+
+.title {
+  margin: 0;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 1.7rem;
+  color: var(--blood);
+}
+
+.text {
+  margin: 0;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 1.02rem;
+  font-style: italic;
+  line-height: 1.55;
+}
+
+.earned {
+  margin: auto 0 0;
+  font-size: 1.5rem;
+  font-weight: 800;
+  color: #20683a;
+  font-variant-numeric: tabular-nums;
+}
+
+.sign,
+.tap {
+  width: 100%;
+  font: inherit;
+  font-weight: 800;
+  color: #fff;
+  background: var(--blood);
+  border: 0;
+  border-radius: 8px;
+  cursor: pointer;
+  touch-action: manipulation; /* fast taps must not zoom the page */
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.sign {
+  min-height: 48px;
+  margin-top: auto;
+}
+
+.tap {
+  min-height: 92px;
+  font-size: 1.6rem;
+  box-shadow: 0 6px 0 #55070a;
+}
+
+.tap:active {
+  transform: translateY(5px);
+}
+
+.sign:focus-visible,
+.tap:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 3px;
+}
+
+.back {
+  min-height: 44px;
+  padding: 0 18px;
+  font: inherit;
+  color: var(--ink);
+  text-decoration: underline;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tap:active {
+    transform: none;
+  }
+}

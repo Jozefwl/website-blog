@@ -1,13 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
-import { BANK_START, formatMoney, gatewayDelay, parseAmount } from '../../lib/casino/gateway.js';
+import { CONTRACT_PAYOUT, PAY_MS, connectDelay, formatMoney, parseAmount } from '../../lib/casino/gateway.js';
 import { useLang } from '../../i18n/LanguageContext.jsx';
+import BloodContract from './BloodContract.jsx';
 import styles from './JozefPay.module.css';
 
 // JozefPay: a fake card-payment page that pops up over the casino. Corporate white, navy and
 // gold, like a real checkout, but it only ever asks for an amount and only moves play money
 // between the browser-stored "bank" and the chips: pay into the casino, or cash out of it.
-// "I ran out of money" tops the bank up. Steps: connecting (0-3 s) -> form -> processing (0-3 s)
-// -> checkmark (1 s) -> closes. The money moves when the checkmark appears; while it is
+// "I ran out of money" opens the blood contract, which pays into the bank and returns to the form.
+// Steps: connecting (5-15 s) -> form -> processing (0.5 s) -> checkmark (1 s) -> closes. The money moves when the checkmark appears; while it is
 // processing the window can't be closed.
 const SUCCESS_MS = 1000;
 // "Cashout to real bank account": the answer is a picture, shown for 5 s, then the gateway closes.
@@ -15,15 +16,13 @@ const SUCCESS_MS = 1000;
 const FINGER_SRC = 'https://cdn.waldhauser.sk/icons/middlefinger.png';
 const FINGER_MS = 5000;
 
-export default function JozefPay({ bank, chips, onPaid, onClose, delayRng = Math.random }) {
+export default function JozefPay({ bank, chips, onPaid, onClose, onContractTap, delayRng = Math.random }) {
   const { lang, t } = useLang();
   const money = (n) => formatMoney(n, lang);
-  const [step, setStep] = useState('connecting'); // connecting | form | processing | done
+  const [step, setStep] = useState('connecting'); // connecting | form | contract | processing | done
   const [raw, setRaw] = useState('');
   const [mode, setMode] = useState('in'); // in: bank -> chips, out: chips -> bank
   const [toppedUp, setToppedUp] = useState(false);
-  const [confirming, setConfirming] = useState(false); // "Do you really want to add...?"
-  const confirmYesRef = useRef(null);
   const [realBank, setRealBank] = useState(false);
   const [iban, setIban] = useState('');
   const [bic, setBic] = useState('');
@@ -35,7 +34,7 @@ export default function JozefPay({ bank, chips, onPaid, onClose, delayRng = Math
 
   useEffect(() => {
     dialogRef.current?.focus();
-    later(() => setStep('form'), gatewayDelay(delayRng));
+    later(() => setStep('form'), connectDelay(delayRng));
     return () => timers.current.forEach(clearTimeout);
   }, []);
 
@@ -66,7 +65,7 @@ export default function JozefPay({ bank, chips, onPaid, onClose, delayRng = Math
       onPaid();
       setStep('done');
       later(onClose, SUCCESS_MS);
-    }, gatewayDelay(delayRng));
+    }, PAY_MS);
   }
 
   function sendToRealBank() {
@@ -82,16 +81,19 @@ export default function JozefPay({ bank, chips, onPaid, onClose, delayRng = Math
     setRealBank(false);
   }
 
-  function topUp() {
-    bank.give(BANK_START);
-    setToppedUp(true);
-    setConfirming(false);
-    amountRef.current?.focus();
+  function openContract() {
+    setToppedUp(false);
+    setStep('contract');
   }
 
-  useEffect(() => {
-    if (confirming) confirmYesRef.current?.focus();
-  }, [confirming]);
+  function contractPaid() {
+    bank.give(CONTRACT_PAYOUT);
+    // A short pause, so a tap too many doesn't land on whatever the form has in the same place.
+    later(() => {
+      setToppedUp(true);
+      setStep('form');
+    }, SUCCESS_MS);
+  }
 
   return (
     <div className={styles.overlay}>
@@ -139,6 +141,9 @@ export default function JozefPay({ bank, chips, onPaid, onClose, delayRng = Math
             <p className={styles.muted}>{t(mode === 'in' ? 'pay.added' : 'pay.sent', { amount: money(amount) })}</p>
           </div>
         )}
+        {step === 'contract' && (
+          <BloodContract onTap={onContractTap} onPaid={contractPaid} onBack={() => setStep('form')} />
+        )}
         {step === 'form' && (
           <form className={styles.body} onSubmit={pay}>
             <h2 className={styles.title}>{t('pay.title')}</h2>
@@ -161,10 +166,10 @@ export default function JozefPay({ bank, chips, onPaid, onClose, delayRng = Math
             </dl>
             {mode === 'in' && (
               <div className={styles.topUp}>
-                <button type="button" className={styles.topUpButton} onClick={() => setConfirming(true)}>
+                <button type="button" className={styles.topUpButton} onClick={openContract}>
                   {t('pay.outOfMoney')}
                 </button>
-                {toppedUp && <span className={styles.muted}>{t('pay.toppedUp', { amount: money(BANK_START) })}</span>}
+                {toppedUp && <span className={styles.muted}>{t('pay.toppedUp', { amount: money(CONTRACT_PAYOUT) })}</span>}
               </div>
             )}
             {mode === 'out' && !realBank && (
@@ -242,32 +247,6 @@ export default function JozefPay({ bank, chips, onPaid, onClose, delayRng = Math
         {finger && (
           <div className={styles.fingerLayer}>
             <img className={styles.finger} src={FINGER_SRC} width="1080" height="884" alt={t('pay.nope')} />
-          </div>
-        )}
-
-        {confirming && (
-          <div className={styles.confirmLayer}>
-            <div
-              className={styles.confirm}
-              role="alertdialog"
-              aria-modal="true"
-              aria-labelledby="jozefpay-confirm"
-              onKeyDown={(e) => {
-                if (e.key !== 'Escape') return;
-                e.stopPropagation(); // Escape closes only this question, not JozefPay
-                setConfirming(false);
-              }}
-            >
-              <p id="jozefpay-confirm">{t('pay.confirmTopUp', { amount: money(BANK_START) })}</p>
-              <div className={styles.actions}>
-                <button type="button" className={styles.secondary} onClick={() => setConfirming(false)}>
-                  {t('pay.no')}
-                </button>
-                <button ref={confirmYesRef} type="button" className={styles.primary} onClick={topUp}>
-                  {t('pay.yes')}
-                </button>
-              </div>
-            </div>
           </div>
         )}
 

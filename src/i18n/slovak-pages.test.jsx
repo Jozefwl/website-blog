@@ -84,9 +84,22 @@ describe('the whole site in Slovak', () => {
     const dialog = screen.getByRole('dialog', { name: /JozefPay/ });
     expect(within(dialog).getByRole('status')).toHaveTextContent('Pripájanie k JozefPay…');
     act(() => vi.advanceTimersByTime(5000));
-    expect(within(dialog).getByText('100 000,00 €')).toBeInTheDocument();
+    expect(within(dialog).getByText('10 000,00 €')).toBeInTheDocument();
     fireEvent.change(within(dialog).getByLabelText('Suma'), { target: { value: '200000' } });
     expect(within(dialog).getByRole('alert')).toHaveTextContent('Nedostatočný zostatok');
     expect(dialog).toHaveTextContent(/fiktívna platobná služba/);
+
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Došli mi peniaze' }));
+    expect(within(dialog).getByRole('heading', { name: 'Krvavá zmluva' })).toBeInTheDocument();
+    expect(dialog).toHaveTextContent(
+      'Týmto podpisom a 30x kliknutím na tlačidlo predávam vlastníctvo všetkého svojho majetku a duševného vlastníctva Jozefovi Waldhauserovi.',
+    );
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Podpísať' }));
+    const tap = within(dialog).getByRole('button', { name: '30x KLIK!' });
+    for (let i = 0; i < 26; i += 1) fireEvent.click(tap);
+    expect(tap).toHaveTextContent('OH ÁNO...');
+    for (let i = 0; i < 4; i += 1) fireEvent.click(tap);
+    act(() => vi.advanceTimersByTime(1000));
+    expect(dialog).toHaveTextContent(/3\s000,00\s€ bolo pridaných na Váš účet\./);
   });
 });

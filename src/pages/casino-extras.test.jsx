@@ -199,7 +199,7 @@ describe('roulette wins offer double or nothing too', () => {
   });
 });
 
-describe('JozefPay: cash out and top up', () => {
+describe('JozefPay: cash out and blood contract', () => {
   const bankStorage = (chipsValue, bankValue) => {
     const storage = fakeStorage(chipsValue);
     if (bankValue != null) storage.setItem('jozefpay.bank', bankValue);
@@ -207,9 +207,9 @@ describe('JozefPay: cash out and top up', () => {
   };
   function openGateway(storage) {
     vi.useFakeTimers();
-    renderCasino({ storage, gatewayRng: () => 0.3333 }); // every wait is exactly 1 s
+    renderCasino({ storage, gatewayRng: () => 0 }); // connects in exactly 5 s
     fireEvent.click(screen.getByRole('button', { name: 'Add funds' }));
-    tick(1000);
+    tick(5000);
     return screen.getByRole('dialog', { name: /JozefPay/ });
   }
 
@@ -221,10 +221,10 @@ describe('JozefPay: cash out and top up', () => {
     fireEvent.change(within(dialog).getByLabelText('Amount'), { target: { value: '300' } });
     fireEvent.click(within(dialog).getByRole('button', { name: /^Cash out €/ }));
     expect(within(dialog).getByRole('status')).toHaveTextContent(/processing transaction/i);
-    tick(1000);
+    tick(500);
     expect(within(dialog).getByRole('status')).toHaveTextContent(/transfer successful/i);
     expect(chips()).toBe(700);
-    expect(storage.getItem('jozefpay.bank')).toBe('100300');
+    expect(storage.getItem('jozefpay.bank')).toBe('10300');
     tick(1000);
     expect(screen.queryByRole('dialog')).toBeNull();
   });
@@ -237,31 +237,77 @@ describe('JozefPay: cash out and top up', () => {
     expect(within(dialog).getByRole('button', { name: 'Cash out' })).toBeDisabled();
   });
 
-  test('"I ran out of money" tops the bank account up by 100,000', () => {
+  const signContract = (dialog) => {
+    fireEvent.click(within(dialog).getByRole('button', { name: 'I ran out of money' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Sign' }));
+  };
+  const tapButton = (dialog) => within(dialog).getByRole('button', { name: /TAP!|OH YES/ });
+  const tap = (dialog, times) => {
+    const button = tapButton(dialog);
+    for (let i = 0; i < times; i += 1) fireEvent.click(button);
+  };
+
+  test('blood contract: sign, tap 30 times, get 3,000 in the bank', () => {
     const storage = bankStorage(null, '0');
     const dialog = openGateway(storage);
-    expect(within(dialog).getByText('€0.00')).toBeInTheDocument();
     fireEvent.click(within(dialog).getByRole('button', { name: 'I ran out of money' }));
-    const confirm = screen.getByRole('alertdialog');
-    expect(confirm).toHaveTextContent('Do you really want to add €100,000.00 to your account?');
-    fireEvent.click(within(confirm).getByRole('button', { name: 'Yes' }));
-    expect(screen.queryByRole('alertdialog')).toBeNull();
-    expect(within(dialog).getByText('€100,000.00')).toBeInTheDocument();
-    expect(storage.getItem('jozefpay.bank')).toBe('100000');
+    expect(within(dialog).getByRole('heading', { name: 'Blood contract' })).toBeInTheDocument();
+    expect(dialog).toHaveTextContent(
+      'With this signature and 30 clicks on the button, I sell ownership of all my property and intellectual property to Jozef Waldhauser.',
+    );
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Sign' }));
+    expect(tapButton(dialog)).toHaveTextContent('30x TAP!');
+    tap(dialog, 1);
+    expect(tapButton(dialog)).toHaveTextContent('29x TAP!');
+    expect(dialog).toHaveTextContent('€100.00');
+    tap(dialog, 24);
+    expect(tapButton(dialog)).toHaveTextContent('5x TAP!');
+    tap(dialog, 1);
+    expect(tapButton(dialog)).toHaveTextContent('OH YES...');
+    tap(dialog, 3);
+    expect(tapButton(dialog)).toHaveTextContent('OH YES...');
+    expect(storage.getItem('jozefpay.bank')).toBe('0'); // 29 taps pay nothing yet
+    tap(dialog, 1);
+    expect(storage.getItem('jozefpay.bank')).toBe('3000');
+    expect(tapButton(dialog)).toBeDisabled(); // a tap too many hits nothing
+    expect(within(dialog).queryByLabelText('Amount')).toBeNull();
+    tick(1000);
+    expect(within(dialog).getByText('€3,000.00')).toBeInTheDocument();
+    expect(within(dialog).getByText('€3,000.00 added to your account.')).toBeInTheDocument();
     expect(chips()).toBe(1000); // chips untouched
   });
 
-  test('"No" (or Escape) closes the question and adds nothing', () => {
+  test('taps past 30 in one go pay only once', () => {
     const storage = bankStorage(null, '0');
     const dialog = openGateway(storage);
-    fireEvent.click(within(dialog).getByRole('button', { name: 'I ran out of money' }));
-    fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'No' }));
-    expect(screen.queryByRole('alertdialog')).toBeNull();
-    fireEvent.click(within(dialog).getByRole('button', { name: 'I ran out of money' }));
-    fireEvent.keyDown(screen.getByRole('alertdialog'), { key: 'Escape' });
-    expect(screen.queryByRole('alertdialog')).toBeNull();
-    expect(screen.getByRole('dialog', { name: /JozefPay/ })).toBeInTheDocument(); // JozefPay stays open
-    expect(within(dialog).getByText('€0.00')).toBeInTheDocument();
+    signContract(dialog);
+    const button = tapButton(dialog);
+    act(() => {
+      for (let i = 0; i < 65; i += 1) button.click(); // all before React renders again
+    });
+    expect(storage.getItem('jozefpay.bank')).toBe('3000');
+  });
+
+  test('holding Enter does not tap for you', () => {
+    const dialog = openGateway(bankStorage(null, '0'));
+    signContract(dialog);
+    const button = tapButton(dialog);
+    expect(button).toHaveFocus();
+    expect(fireEvent.keyDown(button, { key: 'Enter' })).toBe(true); // the first press goes through
+    expect(fireEvent.keyDown(button, { key: 'Enter', repeat: true })).toBe(false); // repeats are blocked
+  });
+
+  test('leaving a contract early pays nothing and the next one starts over', () => {
+    const storage = bankStorage(null, '0');
+    const dialog = openGateway(storage);
+    signContract(dialog);
+    tap(dialog, 10);
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Back' }));
+    expect(within(dialog).getByLabelText('Amount')).toBeInTheDocument();
+    signContract(dialog);
+    expect(tapButton(dialog)).toHaveTextContent('30x TAP!');
+    fireEvent.keyDown(dialog, { key: 'Escape' });
+    expect(screen.queryByRole('dialog')).toBeNull();
     expect(storage.getItem('jozefpay.bank')).toBe('0');
   });
 });
@@ -271,7 +317,7 @@ describe('JozefPay: where "I ran out of money" shows', () => {
     vi.useFakeTimers();
     renderCasino({ gatewayRng: () => 0 });
     fireEvent.click(screen.getByRole('button', { name: 'Add funds' }));
-    tick(1000);
+    tick(5000);
     const dialog = screen.getByRole('dialog', { name: /JozefPay/ });
     expect(within(dialog).getByRole('button', { name: 'I ran out of money' })).toBeInTheDocument();
     fireEvent.click(within(dialog).getByRole('button', { name: 'Cash out from casino' }));
@@ -284,9 +330,9 @@ describe('JozefPay: where "I ran out of money" shows', () => {
 describe('JozefPay: "Cashout to real bank account"', () => {
   function openCashOut(storage = fakeStorage()) {
     vi.useFakeTimers();
-    renderCasino({ storage, gatewayRng: () => 0.3333 }); // every wait is exactly 1 s
+    renderCasino({ storage, gatewayRng: () => 0 }); // connects in exactly 5 s
     fireEvent.click(screen.getByRole('button', { name: 'Add funds' }));
-    tick(1000);
+    tick(5000);
     const dialog = screen.getByRole('dialog', { name: /JozefPay/ });
     return dialog;
   }

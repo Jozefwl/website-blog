@@ -6,7 +6,7 @@ import { canSplit, createDeck, dealerPlay, handValue, isBlackjack, settle, shuff
 import { flipCoin } from './coin.js';
 import { WHEEL_ORDER, colorOf, pocketAngle, roulettePayout, spinWheel } from './roulette.js';
 import { ballPosition, planBallPath } from './wheelMotion.js';
-import { BANK_START, createBank, formatMoney, gatewayDelay, parseAmount } from './gateway.js';
+import { BANK_START, connectDelay, createBank, formatMoney, parseAmount } from './gateway.js';
 
 const card = (rank, suit = '♠') => ({ rank, suit });
 const hand = (...ranks) => ranks.map((r) => card(r));
@@ -245,24 +245,30 @@ describe('roulette ball path', () => {
 });
 
 describe('JozefPay gateway', () => {
-  test('loading takes a random 0 to 3 seconds', () => {
-    expect(gatewayDelay(() => 0)).toBe(0);
-    expect(gatewayDelay(() => 0.999999)).toBe(3000);
+  test('connecting takes a random 5 to 15 seconds', () => {
+    expect(connectDelay(() => 0)).toBe(5000);
+    expect(connectDelay(() => 0.999999)).toBe(15000);
     const rng = createRng(8);
     for (let i = 0; i < 50; i += 1) {
-      const ms = gatewayDelay(rng);
-      expect(ms >= 0 && ms <= 3000).toBe(true);
+      const ms = connectDelay(rng);
+      expect(ms >= 5000 && ms <= 15000).toBe(true);
     }
   });
 
-  test('the bank starts with 100,000 and pays out only what it has', () => {
+  test('the bank starts with 10,000 and pays out only what it has', () => {
     const storage = fakeStorage();
     const bank = createBank(storage);
-    expect(BANK_START).toBe(100000);
-    expect(bank.get()).toBe(100000);
-    expect(bank.take(100001)).toBe(false);
-    expect(bank.take(25000)).toBe(true);
-    expect(createBank(storage).get()).toBe(75000); // persisted
+    expect(BANK_START).toBe(10000);
+    expect(bank.get()).toBe(10000);
+    expect(bank.take(10001)).toBe(false);
+    expect(bank.take(2500)).toBe(true);
+    expect(createBank(storage).get()).toBe(7500); // persisted
+  });
+
+  test('a balance saved before the start amount changed is left alone', () => {
+    const storage = fakeStorage();
+    storage.setItem('jozefpay.bank', '100000');
+    expect(createBank(storage).get()).toBe(100000);
   });
 
   test('the bank is stored apart from the chips', () => {

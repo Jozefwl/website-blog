@@ -82,7 +82,7 @@ describe('Casino', () => {
   // Opens JozefPay and waits out its (fake) loading time.
   function openGateway() {
     fireEvent.click(screen.getByRole('button', { name: 'Add funds' }));
-    act(() => vi.advanceTimersByTime(10000));
+    act(() => vi.advanceTimersByTime(15000));
     return screen.getByRole('dialog', { name: /JozefPay/ });
   }
 
@@ -93,28 +93,28 @@ describe('Casino', () => {
 
   test('JozefPay loads for a while before showing the form', () => {
     vi.useFakeTimers();
-    renderCasino({ storage: fakeStorage(), gatewayRng: () => 0.5 }); // a 1.5 s wait
+    renderCasino({ storage: fakeStorage(), gatewayRng: () => 0.5 }); // a 10 s wait
     fireEvent.click(screen.getByRole('button', { name: 'Add funds' }));
     const dialog = screen.getByRole('dialog', { name: /JozefPay/ });
     expect(within(dialog).getByRole('status')).toHaveTextContent(/connecting/i);
     expect(within(dialog).queryByLabelText('Amount')).toBeNull();
-    act(() => vi.advanceTimersByTime(1499));
+    act(() => vi.advanceTimersByTime(9999));
     expect(within(dialog).queryByLabelText('Amount')).toBeNull();
     act(() => vi.advanceTimersByTime(1));
     expect(within(dialog).getByRole('heading', { name: 'Add funds' })).toBeInTheDocument();
-    expect(within(dialog).getByText('€100,000.00')).toBeInTheDocument();
+    expect(within(dialog).getByText('€10,000.00')).toBeInTheDocument();
   });
 
-  test('paying: processing 0-3 s, then a checkmark for 1 s, then it closes', () => {
+  test('paying: processing for half a second, then a checkmark for 1 s, then it closes', () => {
     vi.useFakeTimers();
     const storage = fakeStorage();
-    renderCasino({ storage, gatewayRng: () => 0.999999 }); // slowest gateway: every wait is exactly 3 s
+    renderCasino({ storage, gatewayRng: () => 0.999999 }); // slow to connect, still fast to pay
     const dialog = openGateway();
     fireEvent.change(within(dialog).getByLabelText('Amount'), { target: { value: '5000' } });
     fireEvent.click(within(dialog).getByRole('button', { name: /^Pay/ }));
 
     expect(within(dialog).getByRole('status')).toHaveTextContent(/processing transaction/i);
-    act(() => vi.advanceTimersByTime(2999));
+    act(() => vi.advanceTimersByTime(499));
     expect(chips()).toBe(1000); // nothing moves while processing
     expect(within(dialog).getByRole('status')).toHaveTextContent(/processing transaction/i);
 
@@ -122,7 +122,7 @@ describe('Casino', () => {
     expect(within(dialog).getByRole('status')).toHaveTextContent(/payment successful/i);
     expect(within(dialog).getByTestId('checkmark')).toBeInTheDocument();
     expect(chips()).toBe(6000);
-    expect(storage.getItem('jozefpay.bank')).toBe('95000');
+    expect(storage.getItem('jozefpay.bank')).toBe('5000');
 
     act(() => vi.advanceTimersByTime(1000));
     expect(screen.queryByRole('dialog')).toBeNull();
@@ -147,10 +147,10 @@ describe('Casino', () => {
     vi.useFakeTimers();
     renderCasino({ storage: fakeStorage() });
     const dialog = openGateway();
-    fireEvent.change(within(dialog).getByLabelText('Amount'), { target: { value: '100001' } });
+    fireEvent.change(within(dialog).getByLabelText('Amount'), { target: { value: '10001' } });
     expect(within(dialog).getByRole('alert')).toHaveTextContent('Insufficient balance');
     expect(within(dialog).getByRole('button', { name: /^Pay/ })).toBeDisabled();
-    fireEvent.change(within(dialog).getByLabelText('Amount'), { target: { value: '100000' } });
+    fireEvent.change(within(dialog).getByLabelText('Amount'), { target: { value: '10000' } });
     expect(within(dialog).queryByRole('alert')).toBeNull();
     expect(within(dialog).getByRole('button', { name: /^Pay/ })).toBeEnabled();
   });

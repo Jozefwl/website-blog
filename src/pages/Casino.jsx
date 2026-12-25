@@ -8,11 +8,14 @@ import Slots from '../components/casino/Slots.jsx';
 import JozefPay from '../components/casino/JozefPay.jsx';
 import CoinFlip from '../components/casino/CoinFlip.jsx';
 import Confetti from '../components/casino/Confetti.jsx';
+import EffectsLayer from '../components/casino/EffectsLayer.jsx';
 import { createChipStore } from '../lib/casino/chips.js';
 import { createBank } from '../lib/casino/gateway.js';
 import casinoStyles from '../components/casino/casino.module.css';
 import { useLang } from '../i18n/LanguageContext.jsx';
 import styles from './Casino.module.css';
+
+const NOTES_PER_TAP = 4;
 
 const GAMES = [
   { id: 'slots', Game: Slots },
@@ -40,6 +43,7 @@ export default function Casino({ rng = Math.random, storage, gatewayRng = Math.r
   const [gameId, setGameId] = useState('slots');
   const refresh = () => setBalance(chips.get());
   const reduceMotion = useReducedMotion();
+  const effects = useRef(null);
 
   // Every win: a confetti burst and one "Double or nothing?" offer for that win's profit.
   const [offer, setOffer] = useState(null); // { amount } shown under the game's result
@@ -107,6 +111,7 @@ export default function Casino({ rng = Math.random, storage, gatewayRng = Math.r
           bank={bank}
           chips={chips}
           onPaid={refresh}
+          onContractTap={() => effects.current?.notes(NOTES_PER_TAP)}
           delayRng={gatewayRng}
           onClose={() => setPaying(false)}
         />
@@ -138,6 +143,7 @@ export default function Casino({ rng = Math.random, storage, gatewayRng = Math.r
         deckFactory={blackjackDeck}
       />
 
+      <EffectsLayer ref={effects} />
       {gamble && <CoinFlip amount={gamble.amount} rng={rng} onSettle={settleGamble} onClose={() => setGamble(null)} />}
       {burst > 0 && !reduceMotion && <Confetti key={burst} />}
 
