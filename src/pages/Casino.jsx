@@ -5,6 +5,7 @@ import Blackjack from '../components/casino/Blackjack.jsx';
 import Roulette from '../components/casino/Roulette.jsx';
 import Slots from '../components/casino/Slots.jsx';
 import JozefPay from '../components/casino/JozefPay.jsx';
+import GameIcon from '../components/casino/GameIcon.jsx';
 import CoinFlip from '../components/casino/CoinFlip.jsx';
 import EffectsLayer from '../components/casino/EffectsLayer.jsx';
 import { createChipStore } from '../lib/casino/chips.js';
@@ -121,6 +122,7 @@ export default function Casino({ rng = Math.random, storage, gatewayRng = Math.r
             aria-pressed={g.id === gameId}
             onClick={() => switchGame(g.id)}
           >
+            <GameIcon id={g.id} />
             {t(`casino.${g.id}.title`)}
           </button>
         ))}

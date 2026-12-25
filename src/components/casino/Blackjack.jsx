@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { canSplit, createDeck, dealerPlay, handValue, isBlackjack, settle, shuffle } from '../../lib/casino/blackjack.js';
-import BetField, { toBet } from './BetField.jsx';
+import { stakeOf } from '../../lib/casino/stake.js';
+import BetChips from './BetChips.jsx';
 import DoubleOrNothing from './DoubleOrNothing.jsx';
 import { winSize } from '../../lib/casino/wins.js';
 import { useLang } from '../../i18n/LanguageContext.jsx';
@@ -50,11 +51,11 @@ export default function Blackjack({
   deckFactory,
 }) {
   const { t } = useLang();
-  const [bet, setBet] = useState('10');
+  const [bet, setBet] = useState(10);
   // phase: bet | play | done. hands: [{ cards, stake, outcome? }], active: index of the hand in play.
   const [round, setRound] = useState({ phase: 'bet', hands: [], active: 0, dealer: [], deck: [], split: false });
   const [message, setMessage] = useState({ key: 'casino.blackjack.intro' });
-  const amount = toBet(bet);
+  const amount = stakeOf(bet, chips.get());
 
   function finish(hands, dealerStart, deck, split) {
     // The dealer only draws if at least one hand is still alive.
@@ -74,7 +75,7 @@ export default function Blackjack({
     const profit = back - staked;
     setMessage(
       profit > 0
-        ? { key: 'casino.blackjack.win', vars: { amount: profit } }
+        ? { key: 'casino.blackjack.win', vars: { amount: profit }, win: true }
         : { key: profit === 0 ? 'casino.blackjack.push' : 'casino.blackjack.lose' },
     );
     onChange();
@@ -156,6 +157,7 @@ export default function Blackjack({
           ))}
         </>
       )}
+      {!playing && <BetChips value={bet} onChange={setBet} balance={chips.get()} />}
       <div className={styles.controls}>
         {playing ? (
           <>
@@ -172,15 +174,12 @@ export default function Blackjack({
             )}
           </>
         ) : (
-          <>
-            <BetField value={bet} onChange={setBet} />
-            <button type="button" className={styles.button} onClick={deal} disabled={!chips.canBet(amount)}>
-              {t('casino.blackjack.deal')}
-            </button>
-          </>
+          <button type="button" className={styles.button} onClick={deal} disabled={!chips.canBet(amount)}>
+            {t('casino.blackjack.deal')}
+          </button>
         )}
       </div>
-      <p className={styles.lcd} aria-live="polite">
+      <p className={message.win ? `${styles.message} ${styles.win}` : styles.message} aria-live="polite">
         {t(message.key, message.vars)}
       </p>
       {offer && <DoubleOrNothing onAccept={onAcceptOffer} onDecline={onDeclineOffer} />}

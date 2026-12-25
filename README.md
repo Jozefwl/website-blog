@@ -26,7 +26,7 @@ src/
   components/rack/         Rack, RackUnit, StatusLed, LcdClock, MetricsUnit, Gauge
   components/common/       AnimatedText, DayJobPanel, Imagebox, ProjectCard, Prose, RackLink, WeatherWidget
   components/showcase/     FlowDiagram, ServiceRow (Services page)
-  components/casino/       Slots, Blackjack, Roulette, BetField (lazy-loaded /casino page)
+  components/casino/       Slots, Blackjack, Roulette, chips, confetti, JozefPay (lazy-loaded /casino page)
   pages/                   Home, About, Projects, Services, Contact, Casino, NotFound
   hooks/                   useNow, useMetrics, useServiceStatus, useRackNavigation
   lib/                     pure helpers (tested); transitions.js = page transition timing + View Transitions wrapper

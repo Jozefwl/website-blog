@@ -110,6 +110,7 @@ export default {
     games: 'Games',
     back: '← Go back',
     bet: 'Bet',
+    allIn: 'All in',
     plusChips: '+{count} chips',
     slots: {
       title: 'Slots',

@@ -1,23 +1,40 @@
-/* Shared casino styling: every game sits on a rack-panel faceplate. */
+/* Old Vegas: every game sits on green felt in a gold frame. */
 .panel {
-  padding: 20px 24px;
-  border: 1px solid var(--steel-400);
-  border-radius: var(--radius);
-  background: linear-gradient(180deg, var(--steel-700), var(--steel-800));
+  --felt: #0f5a37;
+  --felt-dark: #083320;
+  --gold: #e0b04a;
+  --gold-light: #f3d98f;
+  --gold-dark: #8a6420;
+  --wood: #4a2712;
+  --wood-light: #8a5228;
+  --ink: #fff6dd;
+  --ink-soft: #d8c799;
+  --win: #ffd75e;
+
+  padding: 20px;
+  overflow: hidden; /* cards fly in from outside */
+  color: var(--ink);
+  border: 10px solid transparent;
+  border-radius: 14px;
+  background:
+    radial-gradient(120% 90% at 50% 0, var(--felt), var(--felt-dark)) padding-box,
+    linear-gradient(180deg, var(--gold-light), var(--gold-dark) 45%, var(--wood)) border-box;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.6);
 }
 
 .title {
-  margin: 0 0 16px;
+  margin: 0 0 14px;
   font-family: var(--font-display);
-  font-size: 1.1rem;
-  letter-spacing: 0.06em;
+  font-size: 1.4rem;
+  text-align: center;
 }
 
 .controls {
   display: flex;
   flex-wrap: wrap;
+  justify-content: center;
   align-items: flex-end;
-  gap: 12px;
+  gap: 10px;
   margin-top: 16px;
 }
 
@@ -25,31 +42,43 @@
   display: flex;
   flex-direction: column;
   gap: 4px;
-  font-family: var(--font-mono);
-  font-size: 0.8rem;
-  color: var(--text-muted);
+  font-family: var(--font-display);
+  font-size: 0.95rem;
+  color: var(--ink-soft);
 }
 
 .field input,
 .field select {
-  width: 7rem;
+  width: 8rem;
+  min-height: 44px;
   padding: 6px 8px;
   font: inherit;
-  color: var(--text);
-  background: var(--lcd-bg);
-  border: 1px solid var(--border);
-  border-radius: 4px;
+  color: var(--ink);
+  background: var(--felt-dark);
+  border: 1px solid var(--gold-dark);
+  border-radius: 6px;
 }
 
+/* Also used outside the felt ("Add funds"), so it brings its own colours. */
 .button {
-  padding: 8px 16px;
+  min-width: 104px;
+  min-height: 48px;
+  padding: 0 18px;
   font-family: var(--font-display);
-  font-size: 0.8rem;
-  color: var(--text);
-  background: var(--accent-soft);
-  border: 1px solid var(--accent);
-  border-radius: 4px;
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: #201503;
+  background: #e0b04a;
+  border: 0;
+  border-radius: 10px;
+  box-shadow: 0 4px 0 rgba(0, 0, 0, 0.45);
   cursor: pointer;
+  touch-action: manipulation;
+  transition: transform 80ms;
+}
+
+.button:active:not(:disabled) {
+  transform: translateY(3px);
 }
 
 .button:disabled {
@@ -57,15 +86,92 @@
   cursor: not-allowed;
 }
 
-.lcd {
-  margin: 16px 0 0;
-  padding: 10px 12px;
-  min-height: 1.4em;
-  font-family: var(--font-mono);
-  color: var(--lcd-text);
-  background: var(--lcd-bg);
-  border: 1px solid #1c3a25;
-  border-radius: 4px;
+.alt {
+  color: #fff6dd;
+  background: rgba(255, 255, 255, 0.13);
+}
+
+/* Autospin toggle while it is running. */
+.on {
+  color: #201503;
+  background: #ffd75e;
+}
+
+.button:focus-visible,
+.chip:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 3px;
+}
+
+.message {
+  min-height: 1.6em;
+  margin: 14px 0 0;
+  font-family: var(--font-display);
+  font-size: 1.05rem;
+  font-weight: 600;
+  text-align: center;
+}
+
+.win {
+  color: var(--win);
+}
+
+/* Betting chips */
+.chips {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 22px;
+}
+
+.chip {
+  flex: none;
+  width: 52px;
+  height: 52px;
+  padding: 0;
+  font-family: var(--font-display);
+  font-size: 0.9rem;
+  font-weight: 700;
+  line-height: 1;
+  color: #fff;
+  background-clip: padding-box;
+  border: 5px dashed rgba(255, 255, 255, 0.85);
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.5), 0 3px 6px rgba(0, 0, 0, 0.5);
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: transform 120ms;
+}
+
+.chip[data-chip='10'] {
+  background-color: #2563eb;
+}
+
+.chip[data-chip='50'] {
+  background-color: #c0262d;
+}
+
+.chip[data-chip='100'] {
+  background-color: #15803d;
+}
+
+.chip[data-chip='500'] {
+  background-color: #6d28d9;
+}
+
+.chip[data-chip='all'] {
+  background-color: #14161c;
+  border-color: #e0b04a;
+}
+
+.chip[aria-pressed='true'] {
+  transform: translateY(-6px) scale(1.06);
+  box-shadow: 0 0 0 3px var(--win), 0 8px 12px rgba(0, 0, 0, 0.5);
+}
+
+.chip[data-short],
+.chip:disabled {
+  opacity: 0.45;
 }
 
 /* Slots */
@@ -80,7 +186,7 @@
   height: var(--cell);
   overflow: hidden; /* casino is flat (no 3D), so clipping is fine here */
   background: var(--lcd-bg);
-  border: 1px solid var(--border);
+  border: 1px solid rgba(255, 246, 221, 0.18);
   border-radius: 4px;
   box-shadow: inset 0 10px 12px -8px rgba(0, 0, 0, 0.8), inset 0 -10px 12px -8px rgba(0, 0, 0, 0.8);
 }
@@ -136,7 +242,7 @@
 
 .paytable td {
   padding: 5px 8px;
-  border-top: 1px solid var(--border);
+  border-top: 1px solid rgba(255, 246, 221, 0.18);
 }
 
 .payGlyphs {
@@ -149,7 +255,7 @@
 .payX {
   text-align: right;
   font-family: var(--font-display);
-  color: var(--text);
+  color: var(--ink);
 }
 
 .jackpotRow {
@@ -225,32 +331,17 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
+  justify-content: center;
   gap: 10px;
-  margin-top: 10px;
-  padding: 10px 12px;
+  margin-top: 12px;
+  padding: 12px;
   font-family: var(--font-display);
-  font-size: 0.85rem;
-  color: #facc15;
-  border: 1px dashed rgba(250, 204, 21, 0.55);
-  border-radius: 4px;
-  background: rgba(250, 204, 21, 0.06);
-}
-
-.double span {
-  margin-right: auto;
-}
-
-.gold {
-  color: #1b1503;
-  background: linear-gradient(180deg, #fbe7a6, #d8ad4a);
-  border-color: #9c7420;
-}
-
-/* Autospin toggle while it is running. */
-.on {
-  color: #1b1503;
-  background: var(--led-up);
-  border-color: var(--led-up);
+  font-size: 1.05rem;
+  font-weight: 600;
+  color: var(--win);
+  border: 1px dashed var(--gold);
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.25);
 }
 
 /* Blackjack split: the hand in play is highlighted. */
@@ -259,4 +350,28 @@
   padding: 4px 8px;
   border-left: 3px solid #facc15;
   background: rgba(250, 204, 21, 0.06);
+}
+
+@media (max-width: 480px) {
+  .panel {
+    padding: 14px 10px;
+    border-width: 7px;
+  }
+
+  .chips {
+    gap: 6px;
+  }
+
+  .chip {
+    width: 46px;
+    height: 46px;
+    font-size: 0.8rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .button,
+  .chip {
+    transition: none;
+  }
 }

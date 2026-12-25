@@ -13,34 +13,58 @@
 }
 
 .chips strong {
-  color: var(--lcd-text);
+  font-size: 1.3rem;
+  color: #ffd75e;
 }
 
 .tabs {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
   gap: 8px;
   margin-bottom: 16px;
 }
 
 .tab {
-  padding: 6px 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 52px;
+  padding: 6px 8px;
   font-family: var(--font-display);
-  font-size: 0.8rem;
+  font-size: 1rem;
+  font-weight: 600;
   color: var(--text-muted);
   background: var(--surface-2);
   border: 1px solid var(--border);
-  border-radius: 4px;
+  border-radius: 8px;
   cursor: pointer;
 }
 
+.tab svg {
+  flex: none;
+}
+
 .tab[aria-pressed='true'] {
-  color: var(--text);
-  border-color: var(--accent);
-  background: var(--accent-soft);
+  color: #fff6dd;
+  background: #0b4329;
+  border-color: #c9a24a;
+}
+
+.tab:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
 }
 
 .back {
   margin-top: 32px;
   text-align: center;
+}
+
+@media (max-width: 480px) {
+  .tab {
+    flex-direction: column;
+    gap: 2px;
+    font-size: 0.85rem;
+  }
 }

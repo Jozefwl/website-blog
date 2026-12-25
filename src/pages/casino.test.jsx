@@ -36,11 +36,8 @@ const renderCasino = (props) =>
 
 const chips = () => Number(screen.getByTestId('chips').textContent);
 
-async function setBet(amount) {
-  const input = screen.getByLabelText('Bet');
-  await userEvent.clear(input);
-  await userEvent.type(input, String(amount));
-}
+const setBet = (chip) =>
+  userEvent.click(within(screen.getByRole('group', { name: 'Bet' })).getByRole('button', { name: String(chip) }));
 
 describe('Casino', () => {
   test('casino route lazy-loads', async () => {
@@ -73,10 +70,18 @@ describe('Casino', () => {
     expect(screen.getByRole('button', { name: 'Spin' })).toBeDisabled();
   });
 
-  test('cannot bet zero', async () => {
-    renderCasino({ storage: fakeStorage() });
-    await setBet(0);
+  test('All in bets everything that is left, and nothing at zero', async () => {
+    renderCasino({ rng: () => 0.999, storage: fakeStorage('7') }); // three screws
+    await setBet('All in');
+    await userEvent.click(screen.getByRole('button', { name: 'Spin' }));
+    expect(chips()).toBe(70000);
+  });
+
+  test('All in with no chips cannot play', async () => {
+    renderCasino({ storage: fakeStorage('0') });
+    await setBet('All in');
     expect(screen.getByRole('button', { name: 'Spin' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Auto spin' })).toBeDisabled();
   });
 
   // Opens JozefPay and waits out its (fake) loading time.

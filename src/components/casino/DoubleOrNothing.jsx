@@ -7,10 +7,10 @@ export default function DoubleOrNothing({ onAccept, onDecline }) {
   return (
     <div className={styles.double}>
       <span>{t('casino.double.offer')}</span>
-      <button type="button" className={`${styles.button} ${styles.gold}`} onClick={onAccept}>
+      <button type="button" className={styles.button} onClick={onAccept}>
         {t('casino.double.yes')}
       </button>
-      <button type="button" className={styles.button} onClick={onDecline}>
+      <button type="button" className={`${styles.button} ${styles.alt}`} onClick={onDecline}>
         {t('casino.double.no')}
       </button>
     </div>

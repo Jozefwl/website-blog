@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { useReducedMotion } from 'motion/react';
 import { colorOf, roulettePayout, spinWheel } from '../../lib/casino/roulette.js';
-import BetField, { toBet } from './BetField.jsx';
+import { stakeOf } from '../../lib/casino/stake.js';
+import BetChips from './BetChips.jsx';
 import RouletteWheel from './RouletteWheel.jsx';
 import DoubleOrNothing from './DoubleOrNothing.jsx';
 import usePendingWin from './usePendingWin.js';
@@ -17,7 +18,7 @@ const BET_TYPES = ['red', 'black', 'odd', 'even', 'low', 'high', 'number'];
 export default function Roulette({ chips, rng, onChange, onWin = () => {}, onRoundStart = () => {}, offer, onAcceptOffer, onDeclineOffer }) {
   const reduceMotion = useReducedMotion();
   const { t } = useLang();
-  const [bet, setBet] = useState('10');
+  const [bet, setBet] = useState(10);
   const [spin, setSpin] = useState(null);
   const [settled, setSettled] = useState(true);
   const pending = usePendingWin(chips, onChange);
@@ -25,7 +26,7 @@ export default function Roulette({ chips, rng, onChange, onWin = () => {}, onRou
   const [number, setNumber] = useState('17');
   const [last, setLast] = useState(null);
   const [message, setMessage] = useState({ key: 'casino.roulette.intro' });
-  const amount = toBet(bet);
+  const amount = stakeOf(bet, chips.get());
   const pick = number.trim() === '' ? NaN : Number(number); // an empty field is not "0"
   const numberOk = type !== 'number' || (Number.isInteger(pick) && pick >= 0 && pick <= 36);
 
@@ -34,7 +35,7 @@ export default function Roulette({ chips, rng, onChange, onWin = () => {}, onRou
     chips.give(won);
     setLast(result);
     setSettled(true);
-    setMessage(won > 0 ? { key: 'casino.plusChips', vars: { count: won } } : { key: 'casino.roulette.lose' });
+    setMessage(won > 0 ? { key: 'casino.plusChips', vars: { count: won }, win: true } : { key: 'casino.roulette.lose' });
     onChange();
     onWin(won - stake, winSize({ returned: won, stake }));
   }
@@ -71,8 +72,8 @@ export default function Roulette({ chips, rng, onChange, onWin = () => {}, onRou
           </span>
         )}
       </p>
+      <BetChips value={bet} onChange={setBet} balance={chips.get()} disabled={!settled} />
       <div className={styles.controls}>
-        <BetField value={bet} onChange={setBet} />
         <label className={styles.field}>
           {t('casino.roulette.betOn')}
           <select value={type} onChange={(e) => setType(e.target.value)}>
@@ -93,7 +94,7 @@ export default function Roulette({ chips, rng, onChange, onWin = () => {}, onRou
           {t(settled ? 'casino.slots.spin' : 'casino.slots.spinning')}
         </button>
       </div>
-      <p className={styles.lcd}>{t(message.key, message.vars)}</p>
+      <p className={message.win ? `${styles.message} ${styles.win}` : styles.message} aria-live="polite">{t(message.key, message.vars)}</p>
       {offer && <DoubleOrNothing onAccept={onAcceptOffer} onDecline={onDeclineOffer} />}
     </section>
   );

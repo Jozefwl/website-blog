@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { useReducedMotion } from 'motion/react';
 import { SLOT_PAYTABLE, SLOT_SYMBOLS, slotPayout, spinReels } from '../../lib/casino/slots.js';
-import BetField, { toBet } from './BetField.jsx';
+import { stakeOf } from '../../lib/casino/stake.js';
+import BetChips from './BetChips.jsx';
 import DoubleOrNothing from './DoubleOrNothing.jsx';
 import usePendingWin from './usePendingWin.js';
 import { winSize } from '../../lib/casino/wins.js';
@@ -49,12 +50,12 @@ const makeStrip = (from, to) => [
 export default function Slots({ chips, rng, onChange, onWin = () => {}, onRoundStart = () => {}, offer, onAcceptOffer, onDeclineOffer }) {
   const reduceMotion = useReducedMotion();
   const { t } = useLang();
-  const [bet, setBet] = useState('10');
+  const [bet, setBet] = useState(10);
   const [reels, setReels] = useState(['cpu', 'ram', 'drive']);
   const [strips, setStrips] = useState(null);
   const [message, setMessage] = useState({ key: 'casino.slots.intro' });
   const pending = usePendingWin(chips, onChange);
-  const amount = toBet(bet);
+  const amount = stakeOf(bet, chips.get());
   const [auto, setAuto] = useState(false);
   const autoRef = useRef(false);
   const autoTimer = useRef(null);
@@ -73,7 +74,7 @@ export default function Slots({ chips, rng, onChange, onWin = () => {}, onRoundS
     chips.give(won);
     setReels(result);
     setStrips(null);
-    setMessage(won > 0 ? { key: 'casino.plusChips', vars: { count: won } } : { key: 'casino.slots.lose' });
+    setMessage(won > 0 ? { key: 'casino.plusChips', vars: { count: won }, win: true } : { key: 'casino.slots.lose' });
     onChange();
     onWin(won - stake, winSize({ returned: won, stake, jackpot: result[0] === 'screw' }));
     if (autoRef.current && won > 0) stopAuto(); // a win ends autospin
@@ -120,7 +121,7 @@ export default function Slots({ chips, rng, onChange, onWin = () => {}, onRoundS
       <h2 id="slots-title" className={styles.title}>
         {t('casino.slots.title')}
       </h2>
-      <div className={styles.reels} aria-live="polite" aria-busy={spinning}>
+      <div className={styles.reels} aria-busy={spinning}>
         {reels.map((symbol, i) => (
           <span key={i} className={styles.reel}>
             {spinning ? (
@@ -141,8 +142,8 @@ export default function Slots({ chips, rng, onChange, onWin = () => {}, onRoundS
           </span>
         ))}
       </div>
+      <BetChips value={bet} onChange={setBet} balance={chips.get()} disabled={auto || spinning} />
       <div className={styles.controls}>
-        <BetField value={bet} onChange={setBet} />
         <button type="button" className={styles.button} onClick={spin} disabled={auto || spinning || !chips.canBet(amount)}>
           {t(spinning ? 'casino.slots.spinning' : 'casino.slots.spin')}
         </button>
@@ -156,7 +157,7 @@ export default function Slots({ chips, rng, onChange, onWin = () => {}, onRoundS
           {t('casino.slots.auto')}
         </button>
       </div>
-      <p className={styles.lcd}>{t(message.key, message.vars)}</p>
+      <p className={message.win ? `${styles.message} ${styles.win}` : styles.message} aria-live="polite">{t(message.key, message.vars)}</p>
       {offer && (
         <DoubleOrNothing
           onAccept={() => {

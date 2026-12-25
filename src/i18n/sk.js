@@ -110,6 +110,7 @@ export default {
     games: 'Hry',
     back: '← Naspäť',
     bet: 'Stávka',
+    allIn: 'All in',
     plusChips: '+{count} žetónov',
     slots: {
       title: 'Automaty',
