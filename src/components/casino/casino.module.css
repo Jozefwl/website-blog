@@ -38,27 +38,6 @@
   margin-top: 16px;
 }
 
-.field {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  font-family: var(--font-display);
-  font-size: 0.95rem;
-  color: var(--ink-soft);
-}
-
-.field input,
-.field select {
-  width: 8rem;
-  min-height: 44px;
-  padding: 6px 8px;
-  font: inherit;
-  color: var(--ink);
-  background: var(--felt-dark);
-  border: 1px solid var(--gold-dark);
-  border-radius: 6px;
-}
-
 /* Also used outside the felt ("Add funds"), so it brings its own colours. */
 .button {
   min-width: 104px;
@@ -469,33 +448,149 @@
 }
 
 /* Roulette */
+.roulette {
+  display: grid;
+  grid-template-columns: 300px 1fr;
+  gap: 24px;
+  align-items: center;
+}
+
+/* Room for the fixed navbar when the page scrolls to the wheel. */
+.wheelSide {
+  scroll-margin: 110px 0 16px;
+}
+
+/* Three layers: the still rim, the turning disc, and the arm that carries the ball. */
+.wheel {
+  position: relative;
+  width: min(100%, 300px);
+  aspect-ratio: 1;
+  margin: 0 auto;
+  font-family: var(--font-display);
+}
+
+.wheel > * {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.turning {
+  will-change: transform;
+}
+
 .ball {
+  position: absolute;
+  left: 47.3%;
+  top: 47.3%;
+  width: 5.4%; /* BALL_SIZE in RouletteWheel.jsx */
+  height: 5.4%;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #fff, #b9bfca);
+}
+
+.lastSpin {
+  margin: 12px 0 0;
+  font-family: var(--font-display);
+  text-align: center;
+  color: var(--ink-soft);
+}
+
+.result {
   display: inline-block;
   min-width: 2.2em;
-  padding: 4px 8px;
+  padding: 2px 8px;
   text-align: center;
-  border-radius: 999px;
   color: #fff;
+  border-radius: 999px;
 }
 
-.ball[data-color='red'] {
-  background: #c0262d;
+.table {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 3px;
 }
 
-.ball[data-color='black'] {
-  background: #111;
+.spot {
+  position: relative;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 2px;
+  font-family: var(--font-display);
+  font-size: 1rem;
+  font-weight: 600;
+  color: #fff;
+  background: rgba(0, 0, 0, 0.28);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 4px;
+  cursor: pointer;
+  touch-action: manipulation;
 }
 
-.ball[data-color='green'] {
+.spot:disabled {
+  cursor: default;
+}
+
+.spot:focus-visible {
+  z-index: 2;
+  outline: 2px solid #fff;
+}
+
+.spot[data-hit] {
+  z-index: 1;
+  box-shadow: 0 0 0 3px #fff, 0 0 16px #fff;
+}
+
+.spot[data-color='red'],
+.result[data-color='red'] {
+  background: #b3202a;
+}
+
+.spot[data-color='black'],
+.result[data-color='black'] {
+  background: #14161b;
+}
+
+.spot[data-color='green'],
+.result[data-color='green'] {
   background: #13803c;
 }
 
-/* Roulette wheel */
-.wheel {
-  display: block;
-  width: min(100%, 320px);
-  margin: 0 auto 12px;
-  filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.6));
+.zero {
+  grid-column: 1 / -1;
+}
+
+.outside {
+  grid-column: span 3;
+}
+
+/* The chip lying on a field. */
+.placed {
+  position: absolute;
+  right: -2px;
+  top: -6px;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  min-width: 30px;
+  height: 28px;
+  padding: 0 3px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: #1b1503;
+  background: #facc15;
+  border: 2px dashed #7a5600;
+  border-radius: 99px;
+  pointer-events: none;
+}
+
+.atStake {
+  min-height: 1.6em;
+  margin: 12px 0 -6px;
+  font-family: var(--font-display);
+  text-align: center;
+  color: var(--ink-soft);
 }
 
 /* Double or nothing: offered right under a win. */
@@ -514,6 +609,16 @@
   border: 1px dashed var(--gold);
   border-radius: 8px;
   background: rgba(0, 0, 0, 0.25);
+}
+
+@media (max-width: 760px) {
+  .roulette {
+    grid-template-columns: 1fr;
+  }
+
+  .wheel {
+    width: min(100%, 270px);
+  }
 }
 
 @media (max-width: 480px) {

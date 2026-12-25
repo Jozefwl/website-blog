@@ -171,7 +171,7 @@ export default {
       wheel: 'Ruletové koleso',
       lastSpin: 'Posledné točenie:',
       betOn: 'Stávka na',
-      number: 'Číslo',
+      clear: 'Vzdať sa',
       noMoreBets: 'Stávky sú uzavreté…',
       lose: 'Pravda je... že hra nebola férová už od začiatku.',
       types: {
@@ -181,7 +181,6 @@ export default {
         even: 'Párne',
         low: 'Nízke (1–18)',
         high: 'Vysoké (19–36)',
-        number: 'Jedno číslo',
       },
     },
   },

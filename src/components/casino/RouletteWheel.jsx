@@ -3,18 +3,25 @@ import { POCKET_DEG, WHEEL_ORDER, colorOf, pocketAngle } from '../../lib/casino/
 import { ballPosition, planBallPath } from '../../lib/casino/wheelMotion.js';
 import styles from './casino.module.css';
 
-const COLORS = { red: '#c0262d', black: '#16181d', green: '#13803c' };
-const R_OUTER = 96; // wooden rim
-const R_TRACK = 86; // where the ball runs
-const R_POCKET_OUT = 78;
-const R_POCKET_IN = 56;
-const R_BALL_REST = 64; // ball sitting in a pocket
+const COLORS = { red: '#b3202a', black: '#14161b', green: '#13803c' };
+const WOOD = '#4a2712';
+const WOOD_LIGHT = '#8a5228';
+const GOLD = '#f3d98f';
+// Radii, with 100 = the edge of the wheel.
+const R_TRACK = 83; // where the ball runs
+const R_POCKET_OUT = 77;
+const R_POCKET_IN = 46;
+const R_BALL_REST = 53; // ball sitting in a pocket, clear of the numbers
+const BALL_SIZE = 10.8; // its width; must match .ball in the CSS (5.4% of the wheel)
 
 // Angle 0 = top, clockwise (like a clock).
 const point = (deg, r) => {
   const a = (deg * Math.PI) / 180;
   return [r * Math.sin(a), -r * Math.cos(a)];
 };
+
+// Percentages of the ball itself, so it works at every wheel size.
+const ballAt = (r) => `translateY(${((-r / BALL_SIZE) * 100).toFixed(2)}%)`;
 
 function wedge(i) {
   const a0 = i * POCKET_DEG - POCKET_DEG / 2;
@@ -31,17 +38,21 @@ function wedge(i) {
 // safety net for dropped frames. `spin` = { result, durationMs } (durationMs 0 = no animation).
 export default function RouletteWheel({ spin, settled, label = 'Roulette wheel' }) {
   const wheelRef = useRef(null);
+  const armRef = useRef(null); // turns around the middle and carries the ball
   const ballRef = useRef(null);
   const angles = useRef({ wheel: 0, ball: 0 });
   const final = useRef(null);
   const frame = useRef(0);
 
   function place(wheelDeg, ballDeg, r) {
-    wheelRef.current?.setAttribute('transform', `rotate(${wheelDeg})`);
-    const [x, y] = point(ballDeg, r);
-    ballRef.current?.setAttribute('cx', x);
-    ballRef.current?.setAttribute('cy', y);
+    if (!wheelRef.current) return;
+    wheelRef.current.style.transform = `rotate(${wheelDeg}deg)`;
+    armRef.current.style.transform = `rotate(${ballDeg}deg)`;
+    ballRef.current.style.transform = ballAt(r);
   }
+
+  // Before the first spin the ball waits on the track.
+  useEffect(() => place(0, 0, R_TRACK), []);
 
   useEffect(() => {
     if (!spin) return undefined;
@@ -74,43 +85,35 @@ export default function RouletteWheel({ spin, settled, label = 'Roulette wheel' 
   }, [settled, spin]);
 
   return (
-    <svg className={styles.wheel} viewBox="-100 -100 200 200" role="img" aria-label={label}>
-      <circle r={R_OUTER} fill="#5a3418" stroke="#2a170a" strokeWidth="3" />
-      <circle r={R_TRACK + 6} fill="#20242c" />
-      <circle r={R_TRACK - 6} fill="#2b3039" />
-      <g ref={wheelRef}>
+    <div className={styles.wheel} role="img" aria-label={label}>
+      <svg viewBox="-100 -100 200 200" aria-hidden="true">
+        <circle r="99" fill={WOOD} />
+        <circle r="95" fill="none" stroke={WOOD_LIGHT} strokeWidth="5" />
+        <circle r="84" fill="none" stroke="rgba(0,0,0,.35)" strokeWidth="8" />
+        {Array.from({ length: 8 }, (_, i) => (
+          <path key={i} d="M0,-87l3,5l-3,5l-3,-5z" fill={GOLD} transform={`rotate(${i * 45 + 22})`} />
+        ))}
+      </svg>
+      <svg ref={wheelRef} className={styles.turning} viewBox="-100 -100 200 200" aria-hidden="true">
         {WHEEL_ORDER.map((n, i) => (
           <g key={n}>
-            <path d={wedge(i)} fill={COLORS[colorOf(n)]} stroke="#c9a24a" strokeWidth="0.6" />
-            <text
-              x="0"
-              y={-(R_POCKET_OUT - 8)}
-              transform={`rotate(${i * POCKET_DEG})`}
-              textAnchor="middle"
-              fontSize="7"
-              fill="#fff"
-              fontFamily="var(--font-mono)"
-            >
+            <path d={wedge(i)} fill={COLORS[colorOf(n)]} stroke={GOLD} strokeWidth="0.7" />
+            <text y="-67" transform={`rotate(${i * POCKET_DEG})`} textAnchor="middle" fontSize="7.5" fontWeight="700" fill="#fff">
               {n}
             </text>
           </g>
         ))}
-        <circle r={R_POCKET_IN} fill="#3a2414" stroke="#c9a24a" strokeWidth="1" />
-        <circle r="20" fill="#c9a24a" />
-        <path d="M0,-34 L0,34 M-34,0 L34,0" stroke="#c9a24a" strokeWidth="4" strokeLinecap="round" />
-      </g>
-      <path d="M-5,-99 L5,-99 L0,-88Z" fill="#facc15" />
-      <circle
-        ref={ballRef}
-        data-testid="ball"
-        data-pocket={settled && spin ? spin.result : undefined}
-        r="4.5"
-        cx="0"
-        cy={-R_TRACK}
-        fill="#f4f4f5"
-        stroke="#9ca3af"
-        strokeWidth="0.8"
-      />
-    </svg>
+        <circle r="61" fill="none" stroke={GOLD} strokeWidth="0.7" />
+        <circle r={R_POCKET_IN} fill={WOOD} stroke={GOLD} strokeWidth="1.5" />
+        <circle r="34" fill="none" stroke={WOOD_LIGHT} strokeWidth="3" />
+        <path d="M0-29V29M-29 0H29" stroke="#c9a24a" strokeWidth="5" strokeLinecap="round" />
+        <path d="M0-30h0M0 30h0M-30 0h0M30 0h0" stroke={GOLD} strokeWidth="8" strokeLinecap="round" />
+        <circle r="12" fill={GOLD} />
+        <circle r="6" fill={WOOD} />
+      </svg>
+      <div ref={armRef} className={styles.turning}>
+        <span ref={ballRef} className={styles.ball} data-testid="ball" data-pocket={settled && spin ? spin.result : undefined} />
+      </div>
+    </div>
   );
 }

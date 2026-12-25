@@ -196,12 +196,57 @@ describe('Casino', () => {
     expect(chips()).toBe(expected);
   });
 
-  test('roulette: an empty number field does not bet on zero', async () => {
-    renderCasino({ storage: fakeStorage() });
-    await userEvent.click(screen.getByRole('button', { name: 'Roulette' }));
-    await userEvent.selectOptions(screen.getByLabelText('Bet on'), 'number');
-    await userEvent.clear(screen.getByLabelText('Number'));
+  const field = (name) => within(screen.getByRole('group', { name: 'Bet on' })).getByRole('button', { name });
+  const openRoulette = (props) => {
+    renderCasino({ storage: fakeStorage(), ...props });
+    fireEvent.click(screen.getByRole('button', { name: 'Roulette' }));
+  };
+
+  test('roulette: nothing on the table, nothing to spin', () => {
+    openRoulette();
     expect(screen.getByRole('button', { name: 'Spin' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Give up' })).toBeDisabled();
+  });
+
+  test('roulette: several bets, paid together, kept for the next spin, cleared by Give up', async () => {
+    openRoulette({ rng: () => 7.5 / 37 }); // always 7, a red number
+    fireEvent.click(field('Red'));
+    fireEvent.click(field(/^Red/));
+    await setBet(50);
+    fireEvent.click(field('7'));
+    expect(field('Red, Bet 20')).toBeInTheDocument();
+    expect(screen.getByText('At stake: 70 chips')).toBeInTheDocument();
+    expect(chips()).toBe(1000); // chips are taken on Spin, not before
+    fireEvent.click(screen.getByRole('button', { name: 'Spin' }));
+    expect(chips()).toBe(1000 - 70 + 40 + 1800);
+    expect(field('Red, Bet 20')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Give up' }));
+    expect(field('Red')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Spin' })).toBeDisabled();
+  });
+
+  test('roulette: the table never holds more than you have', async () => {
+    openRoulette({ storage: fakeStorage('120'), rng: () => 0 }); // zero: everything loses
+    await setBet(100);
+    fireEvent.click(field('Black'));
+    fireEvent.click(field(/^Black/)); // a second 100 does not fit
+    expect(field('Black, Bet 100')).toBeInTheDocument();
+    await setBet('All in'); // only what is not on the table yet
+    fireEvent.click(field('17'));
+    expect(field('17, Bet 20')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Spin' }));
+    expect(chips()).toBe(0);
+    expect(screen.getByRole('button', { name: 'Spin' })).toBeDisabled(); // the bets cost more than is left
+  });
+
+  test('roulette: getting back less than you bet is not a win', async () => {
+    openRoulette({ rng: () => 7.5 / 37 });
+    fireEvent.click(field('Red'));
+    await setBet(50);
+    fireEvent.click(field('8'));
+    fireEvent.click(screen.getByRole('button', { name: 'Spin' }));
+    expect(chips()).toBe(1000 - 60 + 20);
+    expect(screen.queryByText('Double or nothing?')).toBeNull();
   });
 
   test('a casino chunk that fails to load shows a reload message, not a blank site', () => {
@@ -224,7 +269,7 @@ describe('Casino', () => {
     renderCasino({ rng: createRng(5), storage: fakeStorage() });
     await userEvent.click(screen.getByRole('button', { name: 'Roulette' }));
     await setBet(10);
-    await userEvent.selectOptions(screen.getByLabelText('Bet on'), 'red');
+    fireEvent.click(field('Red'));
     await userEvent.click(screen.getByRole('button', { name: 'Spin' }));
     expect(chips()).toBe(1000 - 10 + roulettePayout({ type: 'red' }, result, 10));
   });
@@ -281,11 +326,15 @@ describe('Casino', () => {
     motionState.reduce = false;
     vi.useFakeTimers();
     const result = spinWheel(createRng(5));
-    renderCasino({ rng: createRng(5), storage: fakeStorage() });
-    fireEvent.click(screen.getByRole('button', { name: 'Roulette' }));
+    openRoulette({ rng: createRng(5) });
+    fireEvent.click(field('Red'));
     fireEvent.click(screen.getByRole('button', { name: 'Spin' }));
     expect(screen.getByRole('button', { name: 'Spinning…' })).toBeDisabled();
-    act(() => vi.advanceTimersByTime(8000));
+    expect(field('Red, Bet 10')).toBeDisabled();
+    act(() => vi.advanceTimersByTime(4999));
+    expect(chips()).toBe(990);
+    expect(screen.getByTestId('ball')).not.toHaveAttribute('data-pocket');
+    act(() => vi.advanceTimersByTime(1));
     expect(screen.getByTestId('ball')).toHaveAttribute('data-pocket', String(result));
     expect(chips()).toBe(1000 - 10 + roulettePayout({ type: 'red' }, result, 10));
   });

@@ -287,6 +287,7 @@ describe('roulette wins offer double or nothing too', () => {
     vi.useFakeTimers();
     renderCasino({ rng: () => 0.03 }); // floor(0.03 * 37) = 1, a red number
     fireEvent.click(screen.getByRole('button', { name: 'Roulette' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Red' }));
     fireEvent.click(screen.getByRole('button', { name: 'Spin' }));
     expect(chips()).toBe(1010);
     expect(screen.getByText('Double or nothing?')).toBeInTheDocument();

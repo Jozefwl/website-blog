@@ -42,3 +42,6 @@ export function roulettePayout(bet, result, amount) {
   if (!wins(bet, result)) return 0;
   return bet.type === 'number' ? amount * 36 : amount * 2;
 }
+
+// The same for a whole table of bets: [{ type, value, amount }].
+export const tablePayout = (bets, result) => bets.reduce((sum, bet) => sum + roulettePayout(bet, result, bet.amount), 0);

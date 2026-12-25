@@ -171,7 +171,7 @@ export default {
       wheel: 'Roulette wheel',
       lastSpin: 'Last spin:',
       betOn: 'Bet on',
-      number: 'Number',
+      clear: 'Give up',
       noMoreBets: 'No more bets…',
       lose: 'Truth is... the game was rigged from the start.',
       types: {
@@ -181,7 +181,6 @@ export default {
         even: 'Even',
         low: 'Low (1–18)',
         high: 'High (19–36)',
-        number: 'Single number',
       },
     },
   },

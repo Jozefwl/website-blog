@@ -77,6 +77,7 @@ describe('the whole site in Slovak', () => {
     expect(screen.getByRole('table', { name: 'Výplaty' })).toHaveTextContent('SKRUTKA');
     fireEvent.click(screen.getByRole('button', { name: 'Ruleta' }));
     expect(screen.getByLabelText('Stávka na')).toHaveTextContent('Červená');
+    expect(screen.getByRole('button', { name: 'Vzdať sa' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Blackjack' }));
     expect(screen.getByRole('button', { name: 'Rozdať' })).toBeInTheDocument();
 

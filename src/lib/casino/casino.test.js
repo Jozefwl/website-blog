@@ -4,7 +4,7 @@ import { createChipStore } from './chips.js';
 import { SLOT_PAYTABLE, SLOT_SYMBOLS, expectedSlotReturn, slotPayout, spinReels } from './slots.js';
 import { canSplit, createDeck, dealerPlay, handValue, isBlackjack, settle, shuffle } from './blackjack.js';
 import { flipCoin } from './coin.js';
-import { WHEEL_ORDER, colorOf, pocketAngle, roulettePayout, spinWheel } from './roulette.js';
+import { WHEEL_ORDER, colorOf, pocketAngle, roulettePayout, spinWheel, tablePayout } from './roulette.js';
 import { ballPosition, planBallPath } from './wheelMotion.js';
 import { BANK_START, connectDelay, createBank, formatMoney, parseAmount } from './gateway.js';
 
@@ -184,6 +184,18 @@ describe('roulette', () => {
     [{ type: 'high' }, 19, 20],
   ])('%j on %d with 10 pays %d', (bet, result, expected) => {
     expect(roulettePayout(bet, result, 10)).toBe(expected);
+  });
+
+  test('a table of bets pays the sum of its bets', () => {
+    const table = [
+      { type: 'red', amount: 10 },
+      { type: 'black', amount: 50 },
+      { type: 'number', value: 7, amount: 5 },
+      { type: 'number', value: 8, amount: 5 },
+    ];
+    expect(tablePayout(table, 7)).toBe(20 + 180); // 7 is red
+    expect(tablePayout(table, 0)).toBe(0);
+    expect(tablePayout([], 7)).toBe(0);
   });
 
   test('wheel lands on 0..36', () => {
