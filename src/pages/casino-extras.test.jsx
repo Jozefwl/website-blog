@@ -7,11 +7,15 @@ vi.mock('../hooks/useMetrics.js', () => ({ useMetrics: () => ({ nodes: [], error
 const motionState = vi.hoisted(() => ({ reduce: true }));
 vi.mock('motion/react', async (importOriginal) => ({ ...(await importOriginal()), useReducedMotion: () => motionState.reduce }));
 
+const effects = vi.hoisted(() => ({ notes: vi.fn(), win: vi.fn(), size: () => 0, stop: vi.fn() }));
+vi.mock('../lib/casino/effects.js', () => ({ createEffects: () => effects }));
+
 const { default: Casino } = await import('./Casino.jsx');
 
 afterEach(() => {
   motionState.reduce = true;
   vi.useRealTimers();
+  vi.clearAllMocks();
 });
 
 function fakeStorage(initial) {
@@ -81,23 +85,52 @@ describe('slots autospin', () => {
 });
 
 describe('confetti', () => {
-  test('bursts on a win, then clears', () => {
+  test('fires once when the reels stop on a win', () => {
     motionState.reduce = false;
     vi.useFakeTimers();
     renderCasino({ rng: winRng });
     fireEvent.click(screen.getByRole('button', { name: 'Spin' }));
-    expect(screen.queryByTestId('confetti')).toBeNull();
-    tick(3000); // reels stop -> win
-    expect(screen.getByTestId('confetti')).toBeInTheDocument();
-    tick(3000);
-    expect(screen.queryByTestId('confetti')).toBeNull();
+    expect(effects.win).not.toHaveBeenCalled();
+    tick(4000); // reels stop -> win
+    expect(effects.win.mock.calls).toEqual([['small']]);
   });
 
-  test('no confetti on a loss, none with reduced motion', () => {
+  test('three screws get the jackpot', () => {
+    motionState.reduce = false;
+    vi.useFakeTimers();
+    renderCasino({ rng: () => 0.999 });
+    fireEvent.click(screen.getByRole('button', { name: 'Spin' }));
+    tick(4000);
+    expect(effects.win.mock.calls).toEqual([['jackpot']]);
+  });
+
+  test('none on a loss', () => {
+    motionState.reduce = false;
     vi.useFakeTimers();
     renderCasino({ rng: loseRng() });
     fireEvent.click(screen.getByRole('button', { name: 'Spin' }));
-    expect(screen.queryByTestId('confetti')).toBeNull();
+    tick(4000);
+    expect(effects.win).not.toHaveBeenCalled();
+  });
+
+  test('none with reduced motion', () => {
+    vi.useFakeTimers();
+    renderCasino({ rng: winRng });
+    fireEvent.click(screen.getByRole('button', { name: 'Spin' }));
+    expect(chips()).toBe(1090);
+    expect(effects.win).not.toHaveBeenCalled();
+  });
+
+  test('leaving mid-spin pays the win once, with no late confetti', () => {
+    motionState.reduce = false;
+    vi.useFakeTimers();
+    renderCasino({ rng: winRng });
+    fireEvent.click(screen.getByRole('button', { name: 'Spin' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Blackjack' }));
+    expect(chips()).toBe(1090);
+    tick(10000);
+    expect(chips()).toBe(1090);
+    expect(effects.win).not.toHaveBeenCalled();
   });
 });
 

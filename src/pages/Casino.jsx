@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useReducedMotion } from 'motion/react';
 import PageHeader from '../components/common/PageHeader.jsx';
 import RackLink from '../components/common/RackLink.jsx';
 import Blackjack from '../components/casino/Blackjack.jsx';
@@ -7,7 +6,6 @@ import Roulette from '../components/casino/Roulette.jsx';
 import Slots from '../components/casino/Slots.jsx';
 import JozefPay from '../components/casino/JozefPay.jsx';
 import CoinFlip from '../components/casino/CoinFlip.jsx';
-import Confetti from '../components/casino/Confetti.jsx';
 import EffectsLayer from '../components/casino/EffectsLayer.jsx';
 import { createChipStore } from '../lib/casino/chips.js';
 import { createBank } from '../lib/casino/gateway.js';
@@ -42,19 +40,16 @@ export default function Casino({ rng = Math.random, storage, gatewayRng = Math.r
   const [balance, setBalance] = useState(() => chips.get());
   const [gameId, setGameId] = useState('slots');
   const refresh = () => setBalance(chips.get());
-  const reduceMotion = useReducedMotion();
   const effects = useRef(null);
 
   // Every win: a confetti burst and one "Double or nothing?" offer for that win's profit.
   const [offer, setOffer] = useState(null); // { amount } shown under the game's result
   const [gamble, setGamble] = useState(null); // { amount } while the coin-flip dialog is open
-  const [burst, setBurst] = useState(0);
   const offerId = useRef(0);
 
-  const celebrate = () => setBurst((n) => n + 1);
-  const onWin = (profit) => {
+  const onWin = (profit, size) => {
     if (profit <= 0) return;
-    celebrate();
+    effects.current?.win(size);
     offerId.current += 1;
     setOffer({ amount: profit, id: offerId.current });
   };
@@ -67,7 +62,7 @@ export default function Casino({ rng = Math.random, storage, gatewayRng = Math.r
     const { amount } = gamble;
     if (won) {
       chips.give(amount);
-      celebrate();
+      effects.current?.win('small');
     } else {
       chips.take(Math.min(amount, chips.get()));
     }
@@ -145,7 +140,6 @@ export default function Casino({ rng = Math.random, storage, gatewayRng = Math.r
 
       <EffectsLayer ref={effects} />
       {gamble && <CoinFlip amount={gamble.amount} rng={rng} onSettle={settleGamble} onClose={() => setGamble(null)} />}
-      {burst > 0 && !reduceMotion && <Confetti key={burst} />}
 
       <p className={styles.back}>
         <RackLink to="/">{t('casino.back')}</RackLink>

@@ -1,9 +1,11 @@
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { useReducedMotion } from 'motion/react';
 import { colorOf, roulettePayout, spinWheel } from '../../lib/casino/roulette.js';
 import BetField, { toBet } from './BetField.jsx';
 import RouletteWheel from './RouletteWheel.jsx';
 import DoubleOrNothing from './DoubleOrNothing.jsx';
+import usePendingWin from './usePendingWin.js';
+import { winSize } from '../../lib/casino/wins.js';
 import { useLang } from '../../i18n/LanguageContext.jsx';
 import styles from './casino.module.css';
 
@@ -18,7 +20,7 @@ export default function Roulette({ chips, rng, onChange, onWin = () => {}, onRou
   const [bet, setBet] = useState('10');
   const [spin, setSpin] = useState(null);
   const [settled, setSettled] = useState(true);
-  const pending = useRef(null);
+  const pending = usePendingWin(chips, onChange);
   const [type, setType] = useState('red');
   const [number, setNumber] = useState('17');
   const [last, setLast] = useState(null);
@@ -27,16 +29,6 @@ export default function Roulette({ chips, rng, onChange, onWin = () => {}, onRou
   const pick = number.trim() === '' ? NaN : Number(number); // an empty field is not "0"
   const numberOk = type !== 'number' || (Number.isInteger(pick) && pick >= 0 && pick <= 36);
 
-  // Leaving mid-spin still pays out what the ball was going to land on.
-  useEffect(
-    () => () => {
-      if (!pending.current) return;
-      clearTimeout(pending.current.timer);
-      chips.give(pending.current.won);
-    },
-    [chips],
-  );
-
   function settle(result, won, stake) {
     pending.current = null;
     chips.give(won);
@@ -44,7 +36,7 @@ export default function Roulette({ chips, rng, onChange, onWin = () => {}, onRou
     setSettled(true);
     setMessage(won > 0 ? { key: 'casino.plusChips', vars: { count: won } } : { key: 'casino.roulette.lose' });
     onChange();
-    onWin(won - stake);
+    onWin(won - stake, winSize({ returned: won, stake }));
   }
 
   function play() {

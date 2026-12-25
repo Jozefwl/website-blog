@@ -3,6 +3,8 @@ import { useReducedMotion } from 'motion/react';
 import { SLOT_PAYTABLE, SLOT_SYMBOLS, slotPayout, spinReels } from '../../lib/casino/slots.js';
 import BetField, { toBet } from './BetField.jsx';
 import DoubleOrNothing from './DoubleOrNothing.jsx';
+import usePendingWin from './usePendingWin.js';
+import { winSize } from '../../lib/casino/wins.js';
 import { useLang } from '../../i18n/LanguageContext.jsx';
 import styles from './casino.module.css';
 
@@ -51,7 +53,7 @@ export default function Slots({ chips, rng, onChange, onWin = () => {}, onRoundS
   const [reels, setReels] = useState(['cpu', 'ram', 'drive']);
   const [strips, setStrips] = useState(null);
   const [message, setMessage] = useState({ key: 'casino.slots.intro' });
-  const pending = useRef(null);
+  const pending = usePendingWin(chips, onChange);
   const amount = toBet(bet);
   const [auto, setAuto] = useState(false);
   const autoRef = useRef(false);
@@ -66,16 +68,6 @@ export default function Slots({ chips, rng, onChange, onWin = () => {}, onRoundS
 
   useEffect(() => () => clearTimeout(autoTimer.current), []);
 
-  // Leaving mid-spin still pays out what the reels were going to show.
-  useEffect(
-    () => () => {
-      if (!pending.current) return;
-      clearTimeout(pending.current.timer);
-      chips.give(pending.current.won);
-    },
-    [chips],
-  );
-
   function settle(result, won, stake) {
     pending.current = null;
     chips.give(won);
@@ -83,7 +75,7 @@ export default function Slots({ chips, rng, onChange, onWin = () => {}, onRoundS
     setStrips(null);
     setMessage(won > 0 ? { key: 'casino.plusChips', vars: { count: won } } : { key: 'casino.slots.lose' });
     onChange();
-    onWin(won - stake);
+    onWin(won - stake, winSize({ returned: won, stake, jackpot: result[0] === 'screw' }));
     if (autoRef.current && won > 0) stopAuto(); // a win ends autospin
     else if (autoRef.current) {
       autoTimer.current = setTimeout(() => {

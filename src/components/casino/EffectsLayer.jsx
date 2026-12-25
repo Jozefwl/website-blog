@@ -10,7 +10,10 @@ export default function EffectsLayer({ ref }) {
   const canvasRef = useRef(null);
   const effects = useRef(null);
 
-  useImperativeHandle(ref, () => ({ notes: (count) => effects.current?.notes(count) }), []);
+  useImperativeHandle(ref, () => ({
+    notes: (count) => effects.current?.notes(count),
+    win: (size) => effects.current?.win(size),
+  }), []);
 
   useEffect(() => {
     if (reduceMotion) return undefined;

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { canSplit, createDeck, dealerPlay, handValue, isBlackjack, settle, shuffle } from '../../lib/casino/blackjack.js';
 import BetField, { toBet } from './BetField.jsx';
 import DoubleOrNothing from './DoubleOrNothing.jsx';
+import { winSize } from '../../lib/casino/wins.js';
 import { useLang } from '../../i18n/LanguageContext.jsx';
 import styles from './casino.module.css';
 
@@ -77,7 +78,8 @@ export default function Blackjack({
         : { key: profit === 0 ? 'casino.blackjack.push' : 'casino.blackjack.lose' },
     );
     onChange();
-    onWin(profit);
+    const natural = !split && isBlackjack(hands[0].cards);
+    onWin(profit, winSize({ returned: back, stake: staked, natural }));
   }
 
   // Move to the next hand that still needs a decision, or let the dealer play.
