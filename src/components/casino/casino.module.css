@@ -174,70 +174,111 @@
   opacity: 0.45;
 }
 
-/* Slots */
-.reels {
-  --cell: 84px;
-  display: flex;
-  gap: 10px;
+/* Slots: three rows, only the middle one pays. */
+.window {
+  --cell: 88px;
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  max-width: 480px;
+  height: calc(var(--cell) * 3 + 16px);
+  margin: 0 auto;
+  padding: 8px;
+  background: #2a170a;
+  border-radius: 10px;
+  box-shadow: inset 0 0 0 2px var(--gold-dark);
 }
 
 .reel {
-  flex: 1;
-  height: var(--cell);
-  overflow: hidden; /* casino is flat (no 3D), so clipping is fine here */
-  background: var(--lcd-bg);
-  border: 1px solid rgba(255, 246, 221, 0.18);
-  border-radius: 4px;
-  box-shadow: inset 0 10px 12px -8px rgba(0, 0, 0, 0.8), inset 0 -10px 12px -8px rgba(0, 0, 0, 0.8);
+  position: relative;
+  overflow: hidden;
+  border-radius: 6px;
+  background: linear-gradient(180deg, #e5d9ba, #fbf5e6 50%, #e5d9ba);
 }
 
-.strip {
-  display: flex;
-  flex-direction: column;
-  animation-name: reel-spin;
-  animation-timing-function: cubic-bezier(0.2, 0.6, 0.25, 1.08);
-  animation-fill-mode: forwards;
+.reel::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0.65), transparent 32%, transparent 68%, rgba(0, 0, 0, 0.65));
 }
 
-@keyframes reel-spin {
+/* The strip starts on the old column at its bottom end and rolls down to the new one at the top. */
+.rolling {
+  will-change: transform;
+  animation: reel-roll cubic-bezier(0.15, 0.55, 0.3, 1) both;
+}
+
+@keyframes reel-roll {
   from {
-    transform: translateY(0);
+    transform: translate3d(0, calc(var(--steps) * var(--cell) * -1), 0);
+  }
+  92% {
+    transform: translate3d(0, calc(var(--cell) * 0.12), 0);
   }
   to {
-    transform: translateY(calc(var(--steps) * var(--cell) * -1));
+    transform: none;
   }
 }
 
 .cell {
-  flex: none;
+  display: grid;
+  place-items: center;
   height: var(--cell);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 2px;
-  font-family: var(--font-display);
-  font-size: 0.75rem;
-  color: var(--sym);
 }
 
-.glyph {
-  font-size: 2.1rem;
-  line-height: 1;
-  color: var(--sym);
-  text-shadow: 0 0 10px var(--sym);
+.cell svg {
+  width: 64px;
+  height: 64px;
 }
 
-.symLabel {
-  opacity: 0.85;
+.payline {
+  position: absolute;
+  top: calc(8px + var(--cell));
+  left: 2px;
+  right: 2px;
+  height: var(--cell);
+  border: 3px solid var(--gold);
+  border-radius: 8px;
+  pointer-events: none;
+}
+
+/* The first two match: the line lights up once the second reel has stopped. */
+.suspense .payline {
+  animation: payline-blink 300ms 1420ms infinite alternate;
+}
+
+.won .payline {
+  border-color: var(--win);
+  box-shadow: 0 0 20px var(--win);
+  animation: payline-blink 300ms 6 alternate;
+}
+
+.won .cell:nth-child(2) svg {
+  animation: symbol-pop 300ms 6 alternate;
+}
+
+@keyframes payline-blink {
+  to {
+    opacity: 0.25;
+  }
+}
+
+@keyframes symbol-pop {
+  to {
+    transform: scale(1.18);
+  }
 }
 
 .paytable {
   width: 100%;
-  margin-top: 16px;
+  max-width: 480px;
+  margin: 18px auto 0;
   border-collapse: collapse;
-  font-family: var(--font-mono);
-  font-size: 0.85rem;
+  font-family: var(--font-display);
+  font-size: 0.95rem;
+  font-weight: 600;
 }
 
 .paytable td {
@@ -245,26 +286,28 @@
   border-top: 1px solid rgba(255, 246, 221, 0.18);
 }
 
-.payGlyphs {
-  color: var(--sym);
-  letter-spacing: 0.25em;
-  font-size: 1.1rem;
-  text-shadow: 0 0 6px var(--sym);
+.payIcons {
+  white-space: nowrap;
+}
+
+.payIcons svg {
+  width: 26px;
+  height: 26px;
+  margin-right: 4px;
+  vertical-align: middle;
 }
 
 .payX {
   text-align: right;
-  font-family: var(--font-display);
-  color: var(--ink);
 }
 
 .jackpotRow {
-  background: rgba(250, 204, 21, 0.08);
+  background: rgba(250, 204, 21, 0.15);
 }
 
 .jackpotTag {
-  color: #facc15;
-  font-size: 0.75rem;
+  color: var(--win);
+  font-size: 0.8rem;
 }
 
 /* Blackjack */
@@ -353,6 +396,15 @@
 }
 
 @media (max-width: 480px) {
+  .window {
+    --cell: 74px;
+  }
+
+  .cell svg {
+    width: 54px;
+    height: 54px;
+  }
+
   .panel {
     padding: 14px 10px;
     border-width: 7px;
@@ -373,5 +425,10 @@
   .button,
   .chip {
     transition: none;
+  }
+
+  .won .payline,
+  .won .cell:nth-child(2) svg {
+    animation: none;
   }
 }

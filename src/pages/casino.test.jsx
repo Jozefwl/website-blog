@@ -244,9 +244,37 @@ describe('Casino', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Spin' }));
     expect(screen.getByRole('button', { name: 'Spinning…' })).toBeDisabled();
     expect(chips()).toBe(990);
-    act(() => vi.advanceTimersByTime(3000));
+    act(() => vi.advanceTimersByTime(4000));
     expect(screen.getByRole('button', { name: 'Spin' })).toBeEnabled();
     expect(chips()).toBe(990 + slotPayout(reels, 10));
+  });
+
+  // rng values: 0 -> LED, 0.4 -> FAN, 0.65 -> DRIVE.
+  test.each([
+    ['the first two differ', [0, 0.4, 0.4], 1940],
+    ['the first two match, however it ends', [0, 0, 0.4], 3440],
+    ['all three match', [0, 0, 0], 3440],
+  ])('slots: the last reel stops on time when %s', (_, values, ms) => {
+    motionState.reduce = false;
+    vi.useFakeTimers();
+    const rng = vi.fn(() => values[(rng.mock.calls.length - 1) % 3]);
+    renderCasino({ rng, storage: fakeStorage() });
+    fireEvent.click(screen.getByRole('button', { name: 'Spin' }));
+    act(() => vi.advanceTimersByTime(ms - 1));
+    expect(chips()).toBe(990);
+    expect(screen.getByRole('button', { name: 'Spinning…' })).toBeDisabled();
+    expect(screen.queryByText(/chips$|No match/)).toBeNull(); // nothing gives the result away
+    act(() => vi.advanceTimersByTime(1));
+    expect(chips()).toBe(values[2] === 0 ? 1090 : 990);
+    expect(rng).toHaveBeenCalledTimes(3); // the extra rows never use the game's rng
+  });
+
+  test('slots: the middle row shows what was drawn', () => {
+    const reels = spinReels(createRng(11));
+    renderCasino({ rng: createRng(11), storage: fakeStorage() });
+    fireEvent.click(screen.getByRole('button', { name: 'Spin' }));
+    const names = { cpu: 'CPU', ram: 'RAM', drive: 'DRIVE', led: 'LED', fan: 'FAN', screw: 'SCREW' };
+    expect(screen.getAllByRole('img').map((img) => img.getAttribute('aria-label'))).toEqual(reels.map((s) => names[s]));
   });
 
   test('roulette with motion: the ball ends in the winning pocket', () => {

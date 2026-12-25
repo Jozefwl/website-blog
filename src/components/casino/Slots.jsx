@@ -1,58 +1,38 @@
 import { useEffect, useRef, useState } from 'react';
 import { useReducedMotion } from 'motion/react';
-import { SLOT_PAYTABLE, SLOT_SYMBOLS, slotPayout, spinReels } from '../../lib/casino/slots.js';
+import { SLOT_PAYTABLE, pickSymbol, slotPayout, spinReels } from '../../lib/casino/slots.js';
 import { stakeOf } from '../../lib/casino/stake.js';
 import BetChips from './BetChips.jsx';
+import SlotSymbol, { SymbolDefs } from './SlotSymbols.jsx';
 import DoubleOrNothing from './DoubleOrNothing.jsx';
 import usePendingWin from './usePendingWin.js';
 import { winSize } from '../../lib/casino/wins.js';
 import { useLang } from '../../i18n/LanguageContext.jsx';
 import styles from './casino.module.css';
 
-export const SYMBOL_LOOK = {
-  cpu: { glyph: '▣', color: '#4f7cff' },
-  ram: { glyph: '▤', color: '#22c55e' },
-  drive: { glyph: '◫', color: '#f59e0b' },
-  led: { glyph: '●', color: '#ef4444' },
-  fan: { glyph: '✻', color: '#22d3ee' },
-  screw: { glyph: '⊕', color: '#facc15' },
-};
-
-// Reel i stops after REEL_BASE_S + i * REEL_STAGGER_S; the win is paid when the last one stops.
-const REEL_BASE_S = 1.1;
-const REEL_STAGGER_S = 0.4;
-const STRIP_LENGTH = 14;
-const SPIN_MS = (REEL_BASE_S + 2 * REEL_STAGGER_S) * 1000 + 100;
+// Reel i stops after REEL_BASE_MS + i * REEL_STAGGER_MS; the win is paid when the last one stops.
+// When the first two match, the third keeps you waiting. That says nothing about how it ends.
+const REEL_BASE_MS = 1000;
+const REEL_STAGGER_MS = 420;
+const SUSPENSE_MS = 1500;
+const SETTLE_MS = 100;
 // Autospin: a short breather between spins; a win switches it off.
 const AUTO_GAP_MS = 400;
 
-function Symbol({ symbol }) {
-  const { t } = useLang();
-  const look = SYMBOL_LOOK[symbol];
-  return (
-    <span className={styles.cell} style={{ '--sym': look.color }}>
-      <span className={styles.glyph} aria-hidden="true">
-        {look.glyph}
-      </span>
-      <span className={styles.symLabel}>{t(`casino.slots.symbols.${symbol}`)}</span>
-    </span>
-  );
-}
+const reelMs = (i, suspense) => REEL_BASE_MS + i * REEL_STAGGER_MS + (suspense && i === 2 ? SUSPENSE_MS : 0);
 
-// A visual strip that scrolls from the old symbol to the new one. Filler is decoration only,
-// so it uses Math.random and never touches the game's RNG.
-const makeStrip = (from, to) => [
-  from,
-  ...Array.from({ length: STRIP_LENGTH - 2 }, () => SLOT_SYMBOLS[Math.floor(Math.random() * SLOT_SYMBOLS.length)]),
-  to,
-];
+// Everything outside the middle row is decoration: it never touches the game's RNG, but it is drawn
+// with the same odds, so screws don't show up next to the line more often than they should.
+const filler = (count) => Array.from({ length: count }, () => pickSymbol(Math.random));
+const columnFor = (symbol) => [...filler(1), symbol, ...filler(1)];
 
 export default function Slots({ chips, rng, onChange, onWin = () => {}, onRoundStart = () => {}, offer, onAcceptOffer, onDeclineOffer }) {
   const reduceMotion = useReducedMotion();
   const { t } = useLang();
   const [bet, setBet] = useState(10);
-  const [reels, setReels] = useState(['cpu', 'ram', 'drive']);
-  const [strips, setStrips] = useState(null);
+  const [columns, setColumns] = useState(() => ['cpu', 'ram', 'drive'].map(columnFor));
+  const [strips, setStrips] = useState(null); // while spinning: new column, filler, old column
+  const [suspense, setSuspense] = useState(false);
   const [message, setMessage] = useState({ key: 'casino.slots.intro' });
   const pending = usePendingWin(chips, onChange);
   const amount = stakeOf(bet, chips.get());
@@ -69,10 +49,10 @@ export default function Slots({ chips, rng, onChange, onWin = () => {}, onRoundS
 
   useEffect(() => () => clearTimeout(autoTimer.current), []);
 
-  function settle(result, won, stake) {
+  function settle(result, next, won, stake) {
     pending.current = null;
     chips.give(won);
-    setReels(result);
+    setColumns(next);
     setStrips(null);
     setMessage(won > 0 ? { key: 'casino.plusChips', vars: { count: won }, win: true } : { key: 'casino.slots.lose' });
     onChange();
@@ -92,14 +72,17 @@ export default function Slots({ chips, rng, onChange, onWin = () => {}, onRoundS
     onRoundStart();
     const result = spinReels(rng);
     const won = slotPayout(result, amount);
+    const next = result.map(columnFor);
+    const waiting = result[0] === result[1];
     onChange();
     if (reduceMotion) {
-      settle(result, won, amount);
+      settle(result, next, won, amount);
       return true;
     }
-    setStrips(result.map((symbol, i) => makeStrip(reels[i], symbol)));
+    setSuspense(waiting);
+    setStrips(next.map((column, i) => [...column, ...filler(14 + i * 6 + (waiting && i === 2 ? 14 : 0)), ...columns[i]]));
     setMessage({ key: 'casino.slots.spinning' });
-    pending.current = { won, timer: setTimeout(() => settle(result, won, amount), SPIN_MS) };
+    pending.current = { won, timer: setTimeout(() => settle(result, next, won, amount), reelMs(2, waiting) + SETTLE_MS) };
     return true;
   }
   spinRef.current = spin;
@@ -115,32 +98,31 @@ export default function Slots({ chips, rng, onChange, onWin = () => {}, onRoundS
   }
 
   const spinning = strips !== null;
+  const symbolName = (symbol) => t(`casino.slots.symbols.${symbol}`);
 
   return (
     <section className={styles.panel} aria-labelledby="slots-title">
       <h2 id="slots-title" className={styles.title}>
         {t('casino.slots.title')}
       </h2>
-      <div className={styles.reels} aria-busy={spinning}>
-        {reels.map((symbol, i) => (
-          <span key={i} className={styles.reel}>
-            {spinning ? (
-              <span
-                className={styles.strip}
-                style={{
-                  '--steps': STRIP_LENGTH - 1,
-                  animationDuration: `${REEL_BASE_S + i * REEL_STAGGER_S}s`,
-                }}
-              >
-                {strips[i].map((s, j) => (
-                  <Symbol key={j} symbol={s} />
-                ))}
-              </span>
-            ) : (
-              <Symbol symbol={symbol} />
-            )}
-          </span>
+      <SymbolDefs />
+      <div className={`${styles.window} ${message.win ? styles.won : ''} ${spinning && suspense ? styles.suspense : ''}`} aria-busy={spinning}>
+        {columns.map((column, i) => (
+          <div key={i} className={styles.reel}>
+            <div
+              key={spinning ? 'spinning' : 'still'}
+              className={spinning ? `${styles.strip} ${styles.rolling}` : styles.strip}
+              style={spinning ? { '--steps': strips[i].length - 3, animationDuration: `${reelMs(i, suspense)}ms` } : undefined}
+            >
+              {(spinning ? strips[i] : column).map((symbol, row) => (
+                <span key={row} className={styles.cell}>
+                  <SlotSymbol id={symbol} label={!spinning && row === 1 ? symbolName(symbol) : undefined} />
+                </span>
+              ))}
+            </div>
+          </div>
         ))}
+        <span className={styles.payline} aria-hidden="true" />
       </div>
       <BetChips value={bet} onChange={setBet} balance={chips.get()} disabled={auto || spinning} />
       <div className={styles.controls}>
@@ -149,7 +131,7 @@ export default function Slots({ chips, rng, onChange, onWin = () => {}, onRoundS
         </button>
         <button
           type="button"
-          className={`${styles.button} ${auto ? styles.on : ''}`}
+          className={`${styles.button} ${auto ? styles.on : styles.alt}`}
           aria-pressed={auto}
           onClick={toggleAuto}
           disabled={!auto && !chips.canBet(amount)}
@@ -172,10 +154,12 @@ export default function Slots({ chips, rng, onChange, onWin = () => {}, onRoundS
         <tbody>
           {SLOT_PAYTABLE.map(({ symbol, multiplier, jackpot }) => (
             <tr key={symbol} className={jackpot ? styles.jackpotRow : undefined}>
-              <td className={styles.payGlyphs} style={{ '--sym': SYMBOL_LOOK[symbol].color }} aria-label={t('casino.slots.threeOf', { symbol: t(`casino.slots.symbols.${symbol}`) })}>
-                {SYMBOL_LOOK[symbol].glyph.repeat(3)}
+              <td className={styles.payIcons} aria-label={t('casino.slots.threeOf', { symbol: symbolName(symbol) })}>
+                <SlotSymbol id={symbol} />
+                <SlotSymbol id={symbol} />
+                <SlotSymbol id={symbol} />
               </td>
-              <td>{t(`casino.slots.symbols.${symbol}`)}</td>
+              <td>{symbolName(symbol)}</td>
               <td className={styles.payX}>
                 {multiplier}x{jackpot && <span className={styles.jackpotTag}> {t('casino.slots.jackpot')}</span>}
               </td>

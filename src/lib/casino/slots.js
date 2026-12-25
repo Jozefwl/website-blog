@@ -15,7 +15,7 @@ export const SLOT_PAYTABLE = [
 const MULTIPLIER = Object.fromEntries(SLOT_PAYTABLE.map((row) => [row.symbol, row.multiplier]));
 const TOTAL_WEIGHT = SLOT_SYMBOLS.reduce((sum, s) => sum + SLOT_WEIGHTS[s], 0);
 
-function pickSymbol(rng) {
+export function pickSymbol(rng) {
   let roll = rng() * TOTAL_WEIGHT;
   for (const symbol of SLOT_SYMBOLS) {
     roll -= SLOT_WEIGHTS[symbol];

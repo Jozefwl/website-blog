@@ -20,7 +20,7 @@ const ICONS = {
       <rect x="5" y="6" width="14" height="20" rx="2" fill="#fdfcf8" stroke="#2a170a" transform="rotate(-10 12 16)" />
       <path d="M12 12l3 4-3 4-3-4z" fill="#c0262d" transform="rotate(-10 12 16)" />
       <rect x="14" y="7" width="14" height="20" rx="2" fill="#fdfcf8" stroke="#2a170a" transform="rotate(10 21 17)" />
-      <path d="M21 12c3 3 4.5 4 4.5 6 0 2-2.5 2.6-3.7 1l.9 3h-3.400l.9-3c-1.2 1.6-3.7 1-3.7-1 0-2 1.5-3 4.5-6z" fill="#14161c" transform="rotate(10 21 17)" />
+      <path d="M21 12c3 3 4.5 4 4.5 6 0 2-2.5 2.6-3.7 1l.9 3h-3.4l.9-3c-1.2 1.6-3.7 1-3.7-1 0-2 1.5-3 4.5-6z" fill="#14161c" transform="rotate(10 21 17)" />
     </>
   ),
   roulette: (
