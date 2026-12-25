@@ -219,6 +219,69 @@ describe('blackjack split', () => {
   });
 });
 
+describe('blackjack with motion', () => {
+  const card = (rank, suit) => ({ rank, suit });
+  const play = (deck, props) => {
+    motionState.reduce = false;
+    vi.useFakeTimers();
+    renderCasino({ blackjackDeck: () => deck, ...props });
+    fireEvent.click(screen.getByRole('button', { name: 'Blackjack' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Deal' }));
+  };
+  // Player 10 + 9 = 19. Dealer 10 + 2, then draws 3 and K: bust with 25.
+  const start = [card('10', '♠'), card('10', '♥'), card('9', '♦'), card('2', '♣')];
+  const bust = [...start, card('3', '♠'), card('K', '♠')];
+
+  test('buttons wait for the cards, and the hidden card is not in the page', () => {
+    play(bust);
+    expect(chips()).toBe(990);
+    expect(screen.getByRole('button', { name: 'Hit' })).toBeDisabled();
+    expect(screen.queryByText('Hit or stand?')).toBeNull();
+    tick(1100);
+    expect(screen.getByRole('button', { name: 'Hit' })).toBeEnabled();
+    expect(screen.getByText('Hit or stand?')).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: 'hidden card' })).toBeInTheDocument();
+    expect(screen.queryByRole('img', { name: '2♣' })).toBeNull();
+  });
+
+  test('the result, the chips and the confetti come after the last dealer card', () => {
+    play(bust);
+    tick(1100);
+    fireEvent.click(screen.getByRole('button', { name: 'Stand' }));
+    tick(1249); // turn over (450), second card starts (480), lands (320)
+    expect(chips()).toBe(990);
+    expect(screen.queryByText(/You win|Dealer wins|Push/)).toBeNull();
+    expect(screen.queryByText('25')).toBeNull(); // the dealer's total does not give it away
+    expect(effects.win).not.toHaveBeenCalled();
+    tick(1);
+    expect(chips()).toBe(1010);
+    expect(screen.getByText('You win 10.')).toBeInTheDocument();
+    expect(screen.getByText('25')).toBeInTheDocument();
+    expect(effects.win.mock.calls).toEqual([['small']]);
+  });
+
+  test('a natural blackjack gets the big confetti', () => {
+    play([card('A', '♠'), card('9', '♥'), card('K', '♦'), card('8', '♣')]);
+    tick(1100 + 449);
+    expect(chips()).toBe(990);
+    tick(1);
+    expect(chips()).toBe(1015);
+    expect(effects.win.mock.calls).toEqual([['big']]);
+  });
+
+  test('leaving while the dealer draws pays once, without confetti', () => {
+    play(bust);
+    tick(1100);
+    fireEvent.click(screen.getByRole('button', { name: 'Stand' }));
+    tick(300);
+    fireEvent.click(screen.getByRole('button', { name: 'Slots' }));
+    expect(chips()).toBe(1010);
+    tick(10000);
+    expect(chips()).toBe(1010);
+    expect(effects.win).not.toHaveBeenCalled();
+  });
+});
+
 describe('roulette wins offer double or nothing too', () => {
   test('a winning red bet asks "Double or nothing?"', () => {
     vi.useFakeTimers();
