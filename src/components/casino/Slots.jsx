@@ -26,10 +26,9 @@ const reelMs = (i, suspense) => REEL_BASE_MS + i * REEL_STAGGER_MS + (suspense &
 const filler = (count) => Array.from({ length: count }, () => pickSymbol(Math.random));
 const columnFor = (symbol) => [...filler(1), symbol, ...filler(1)];
 
-export default function Slots({ chips, rng, onChange, onWin = () => {}, onRoundStart = () => {}, offer, onAcceptOffer, onDeclineOffer }) {
+export default function Slots({ bet, setBet, chips, rng, onChange, onWin = () => {}, onRoundStart = () => {}, offer, onAcceptOffer, onDeclineOffer }) {
   const reduceMotion = useReducedMotion();
   const { t } = useLang();
-  const [bet, setBet] = useState(10);
   const [columns, setColumns] = useState(() => ['cpu', 'ram', 'drive'].map(columnFor));
   const [strips, setStrips] = useState(null); // while spinning: new column, filler, old column
   const [suspense, setSuspense] = useState(false);
@@ -105,6 +104,7 @@ export default function Slots({ chips, rng, onChange, onWin = () => {}, onRoundS
       <h2 id="slots-title" className={styles.title}>
         {t('casino.slots.title')}
       </h2>
+      <BetChips value={bet} onChange={setBet} balance={chips.get()} disabled={auto || spinning} />
       <SymbolDefs />
       <div className={`${styles.window} ${message.win ? styles.won : ''} ${spinning && suspense ? styles.suspense : ''}`} aria-busy={spinning}>
         {columns.map((column, i) => (
@@ -124,7 +124,6 @@ export default function Slots({ chips, rng, onChange, onWin = () => {}, onRoundS
         ))}
         <span className={styles.payline} aria-hidden="true" />
       </div>
-      <BetChips value={bet} onChange={setBet} balance={chips.get()} disabled={auto || spinning} />
       <div className={styles.controls}>
         <button type="button" className={styles.button} onClick={spin} disabled={auto || spinning || !chips.canBet(amount)}>
           {t(spinning ? 'casino.slots.spinning' : 'casino.slots.spin')}

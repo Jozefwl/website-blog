@@ -70,6 +70,20 @@ describe('Casino', () => {
     expect(screen.getByRole('button', { name: 'Spin' })).toBeDisabled();
   });
 
+  test('the picked bet is on top of every game, and stays when you switch', async () => {
+    renderCasino({ rng: () => 0, storage: fakeStorage('5000') }); // three LEDs, 10x
+    await setBet(1000);
+    for (const [game, play] of [['Blackjack', 'Deal'], ['Roulette', 'Spin'], ['Slots', 'Spin']]) {
+      fireEvent.click(screen.getByRole('button', { name: game }));
+      const picker = screen.getByRole('group', { name: 'Bet' });
+      expect(within(picker).getByRole('button', { name: '1000' })).toHaveAttribute('aria-pressed', 'true');
+      const button = screen.getByRole('button', { name: play });
+      expect(picker.compareDocumentPosition(button) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    }
+    fireEvent.click(screen.getByRole('button', { name: 'Spin' }));
+    expect(chips()).toBe(5000 - 1000 + 10000);
+  });
+
   test('All in bets everything that is left, and nothing at zero', async () => {
     renderCasino({ rng: () => 0.999, storage: fakeStorage('7') }); // three screws
     await setBet('All in');

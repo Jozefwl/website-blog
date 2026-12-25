@@ -15,10 +15,9 @@ const WHEEL_MS = 5000;
 
 // European wheel: a number pays 35:1, outside bets pay 1:1, zero loses every outside bet.
 // Bets are only placed on the table; the chips are taken on Spin. They stay for the next spin.
-export default function Roulette({ chips, rng, onChange, onWin = () => {}, onRoundStart = () => {}, offer, onAcceptOffer, onDeclineOffer }) {
+export default function Roulette({ bet, setBet, chips, rng, onChange, onWin = () => {}, onRoundStart = () => {}, offer, onAcceptOffer, onDeclineOffer }) {
   const reduceMotion = useReducedMotion();
   const { t } = useLang();
-  const [chip, setChip] = useState(10);
   const [bets, setBets] = useState({}); // { [field]: { type, value, amount } }
   const [spin, setSpin] = useState(null);
   const [settled, setSettled] = useState(true);
@@ -27,11 +26,11 @@ export default function Roulette({ chips, rng, onChange, onWin = () => {}, onRou
   const [last, setLast] = useState(null);
   const [message, setMessage] = useState({ key: 'casino.roulette.intro' });
   const placed = Object.values(bets);
-  const total = placed.reduce((sum, bet) => sum + bet.amount, 0);
+  const total = placed.reduce((sum, { amount }) => sum + amount, 0);
   const left = Math.max(0, chips.get() - total); // chips that are not on the table yet
 
   function place({ key, type, value }) {
-    const amount = stakeOf(chip, left);
+    const amount = stakeOf(bet, left);
     if (amount === 0 || amount > left) return;
     setBets({ ...bets, [key]: { type, value, amount: (bets[key]?.amount ?? 0) + amount } });
   }
@@ -69,6 +68,7 @@ export default function Roulette({ chips, rng, onChange, onWin = () => {}, onRou
       <h2 id="roulette-title" className={styles.title}>
         {t('casino.roulette.title')}
       </h2>
+      <BetChips value={bet} onChange={setBet} balance={left} disabled={!settled} />
       <div className={styles.roulette}>
         <div ref={wheelRef} className={styles.wheelSide}>
           <RouletteWheel spin={spin} settled={settled} label={t('casino.roulette.wheel')} />
@@ -89,7 +89,6 @@ export default function Roulette({ chips, rng, onChange, onWin = () => {}, onRou
         {t(message.key, message.vars)}
       </p>
       {offer && <DoubleOrNothing onAccept={onAcceptOffer} onDecline={onDeclineOffer} />}
-      <BetChips value={chip} onChange={setChip} balance={left} disabled={!settled} />
       <p className={styles.atStake} aria-live="polite">
         {total > 0 && t('casino.double.stake', { amount: total })}
       </p>

@@ -40,6 +40,7 @@ export default function Casino({ rng = Math.random, storage, gatewayRng = Math.r
   const [paying, setPaying] = useState(false);
   const [balance, setBalance] = useState(() => chips.get());
   const [gameId, setGameId] = useState('slots');
+  const [bet, setBet] = useState(10); // the picked chip, kept when switching games
   const refresh = () => setBalance(chips.get());
   const effects = useRef(null);
 
@@ -129,6 +130,8 @@ export default function Casino({ rng = Math.random, storage, gatewayRng = Math.r
       </div>
 
       <Game
+        bet={bet}
+        setBet={setBet}
         chips={chips}
         rng={rng}
         onChange={refresh}

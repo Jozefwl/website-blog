@@ -45,6 +45,8 @@ const done = (cards) => handValue(cards).total >= 21; // bust or 21 stands by it
 // Two ten-value cards (= 20) can be split into two hands, each with its own bet; a 21 on a
 // split hand is not a blackjack. `deckFactory` lets tests stack the deck.
 export default function Blackjack({
+  bet,
+  setBet,
   chips,
   rng,
   onChange,
@@ -56,7 +58,6 @@ export default function Blackjack({
   deckFactory,
 }) {
   const { t } = useLang();
-  const [bet, setBet] = useState(10);
   // phase: bet | play | reveal | done. hands: [{ cards, stake, outcome? }], active: index of the hand in play.
   const [round, setRound] = useState({ phase: 'bet', hands: [], active: 0, dealer: [], deck: [], split: false });
   const [message, setMessage] = useState(null);
@@ -182,6 +183,7 @@ export default function Blackjack({
       <h2 id="bj-title" className={styles.title}>
         {t('casino.blackjack.title')}
       </h2>
+      <BetChips value={bet} onChange={setBet} balance={chips.get()} disabled={inRound} />
       <Hand
         key={`dealer-${roundId.current}`}
         label={t('casino.blackjack.dealer')}
@@ -214,7 +216,6 @@ export default function Blackjack({
         {message && t(message.key, message.vars)}
       </p>
       {offer && <DoubleOrNothing onAccept={onAcceptOffer} onDecline={onDeclineOffer} />}
-      {!inRound && <BetChips value={bet} onChange={setBet} balance={chips.get()} />}
       <div className={styles.controls}>
         {inRound ? (
           <>

@@ -95,26 +95,49 @@
   color: var(--win);
 }
 
-/* Betting chips */
+/* The bet picker on top of every game */
+.bet {
+  max-width: 520px;
+  margin: 0 auto 20px;
+  padding: 10px 12px 14px;
+  background: rgba(0, 0, 0, 0.25);
+  border: 1px solid var(--gold-dark);
+  border-radius: 12px;
+}
+
+.betNow {
+  margin: 0 0 12px;
+  font-family: var(--font-display);
+  font-size: 1.1rem;
+  text-align: center;
+  color: var(--ink-soft);
+}
+
+.betNow strong {
+  margin-left: 6px;
+  font-size: 1.8rem;
+  line-height: 1;
+  color: var(--win);
+}
+
 .chips {
-  display: flex;
-  justify-content: center;
-  gap: 10px;
-  margin-top: 22px;
+  display: grid;
+  grid-template-columns: repeat(6, auto);
+  justify-content: space-evenly;
+  gap: 12px 8px;
 }
 
 .chip {
-  flex: none;
-  width: 52px;
-  height: 52px;
+  width: 68px;
+  height: 68px;
   padding: 0;
   font-family: var(--font-display);
-  font-size: 0.9rem;
+  font-size: 1.1rem;
   font-weight: 700;
   line-height: 1;
   color: #fff;
   background-clip: padding-box;
-  border: 5px dashed rgba(255, 255, 255, 0.85);
+  border: 6px dashed rgba(255, 255, 255, 0.85);
   border-radius: 50%;
   box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.5), 0 3px 6px rgba(0, 0, 0, 0.5);
   cursor: pointer;
@@ -136,6 +159,10 @@
 
 .chip[data-chip='500'] {
   background-color: #6d28d9;
+}
+
+.chip[data-chip='1000'] {
+  background-color: #b45309;
 }
 
 .chip[data-chip='all'] {
@@ -637,13 +664,13 @@
   }
 
   .chips {
-    gap: 6px;
+    grid-template-columns: repeat(3, auto);
   }
 
   .chip {
-    width: 46px;
-    height: 46px;
-    font-size: 0.8rem;
+    width: 62px;
+    height: 62px;
+    font-size: 1rem;
   }
 }
 
