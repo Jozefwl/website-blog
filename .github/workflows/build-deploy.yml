@@ -6,9 +6,23 @@ name: Build and Deploy
 #   minor           -> 1.6.0
 #   major           -> 2.0.0
 #   major and minor -> 2.1.0
+#
+# Only the checked parts are tested, built and get the new version. The others stay as they are deployed.
 on:
   workflow_dispatch:
     inputs:
+      frontend:
+        description: "Build frontend (website)"
+        type: boolean
+        default: true
+      backend:
+        description: "Build backend (metrics)"
+        type: boolean
+        default: true
+      casino:
+        description: "Build backend (casino)"
+        type: boolean
+        default: true
       minor:
         description: "Raise the minor version (new features)"
         type: boolean
@@ -38,6 +52,12 @@ jobs:
     runs-on: [self-hosted, k8s]
     timeout-minutes: 15
     steps:
+      - name: Check the selection
+        if: ${{ !inputs.frontend && !inputs.backend && !inputs.casino }}
+        run: |
+          echo "::error::Nothing is checked, nothing to build."
+          exit 1
+
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.ref_name }}
@@ -48,12 +68,14 @@ jobs:
 
       # The website is built first, some of its tests read the built files.
       - name: Test website
+        if: ${{ inputs.frontend }}
         run: |
           npm ci
           npm run build
           npm test
 
       - name: Test backend
+        if: ${{ inputs.backend }}
         working-directory: server
         run: |
           npm ci
@@ -61,6 +83,7 @@ jobs:
 
       # Downloads a MongoDB for the tests, it never touches the real one.
       - name: Test casino
+        if: ${{ inputs.casino }}
         working-directory: casino-server
         run: |
           npm ci
@@ -118,19 +141,25 @@ jobs:
           echo "Version: $CURRENT -> $VERSION" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Update versions
+        env:
+          FRONTEND: ${{ inputs.frontend }}
+          BACKEND: ${{ inputs.backend }}
+          CASINO: ${{ inputs.casino }}
         run: |
-          npm version "$VERSION" --no-git-tag-version --allow-same-version
-          npm version "$VERSION" --no-git-tag-version --allow-same-version --prefix server
-          npm version "$VERSION" --no-git-tag-version --allow-same-version --prefix casino-server
-
+          PARTS=""
+          # set_version <name> <folder with package.json> <manifest> <image>
           set_version() {
-            IMAGE="$2:$VERSION" yq -i '.metadata.labels.version = strenv(VERSION)
+            npm version "$VERSION" --no-git-tag-version --allow-same-version --prefix "$2"
+            IMAGE="$4:$VERSION" yq -i '.metadata.labels.version = strenv(VERSION)
               | .spec.template.metadata.labels.version = strenv(VERSION)
-              | .spec.template.spec.containers[0].image = strenv(IMAGE)' "$1"
+              | .spec.template.spec.containers[0].image = strenv(IMAGE)' "$3"
+            PARTS="${PARTS:+$PARTS, }$1"
           }
-          set_version k8s/deployment_fe.yaml "$FE_IMAGE"
-          set_version k8s/deployment_be.yaml "$BE_IMAGE"
-          set_version k8s/deployment_casino.yaml "$CASINO_IMAGE"
+          if [ "$FRONTEND" = "true" ]; then set_version frontend . k8s/deployment_fe.yaml "$FE_IMAGE"; fi
+          if [ "$BACKEND" = "true" ]; then set_version backend server k8s/deployment_be.yaml "$BE_IMAGE"; fi
+          if [ "$CASINO" = "true" ]; then set_version casino casino-server k8s/deployment_casino.yaml "$CASINO_IMAGE"; fi
+          echo "PARTS=$PARTS" >> "$GITHUB_ENV"
+          echo "Built: $PARTS" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Log in to Harbor
         uses: docker/login-action@v3
@@ -140,17 +169,20 @@ jobs:
           password: ${{ secrets.HARBOR_PASSWORD }}
 
       - name: Build and push frontend
+        if: ${{ inputs.frontend }}
         run: |
           docker build --platform linux/amd64 -t "$FE_IMAGE:$VERSION" -f Dockerfile .
           docker push "$FE_IMAGE:$VERSION"
 
       - name: Build and push backend
+        if: ${{ inputs.backend }}
         run: |
           docker build --platform linux/amd64 -t "$BE_IMAGE:$VERSION" -f server/Dockerfile server/
           docker push "$BE_IMAGE:$VERSION"
 
       # From the root of the repository, it shares the rules of the games with the website.
       - name: Build and push casino
+        if: ${{ inputs.casino }}
         run: |
           docker build --platform linux/amd64 -t "$CASINO_IMAGE:$VERSION" -f casino-server/Dockerfile .
           docker push "$CASINO_IMAGE:$VERSION"
@@ -160,7 +192,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add package.json package-lock.json server/package.json server/package-lock.json casino-server/package.json casino-server/package-lock.json k8s/deployment_fe.yaml k8s/deployment_be.yaml k8s/deployment_casino.yaml
-          git commit -m "GH Actions - Release $VERSION"
+          git commit -m "GH Actions - Release $VERSION ($PARTS)"
           git push
 
       # The release also makes the tag, on the commit that deployed this version. GitHub adds the list of changes.
@@ -171,8 +203,8 @@ jobs:
         run: |
           export SHA=$(git rev-parse HEAD)
           node -e '
-            const { VERSION, SHA } = process.env;
-            console.log(JSON.stringify({ tag_name: `v${VERSION}`, target_commitish: SHA, name: `v${VERSION}`, generate_release_notes: true }));
+            const { VERSION, SHA, PARTS } = process.env;
+            console.log(JSON.stringify({ tag_name: `v${VERSION}`, target_commitish: SHA, name: `v${VERSION}`, body: `Built: ${PARTS}`, generate_release_notes: true }));
           ' > "$RUNNER_TEMP/release.json"
           curl -fsS -X POST \
             -H "Authorization: Bearer $GH_TOKEN" \

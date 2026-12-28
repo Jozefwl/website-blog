@@ -64,9 +64,10 @@ Backend: `PROMETHEUS_URL`, `NODE_LABELS_JSON`, `UPTIME_KUMA_URL`, `UPTIME_KUMA_S
 Frontend (build time, optional): `VITE_BACKEND_URL`, `VITE_CASINO_URL`
 
 ## Release
-Run the workflow *Build and Deploy*. It runs all tests, raises the version (1.5.4 to 1.5.5, or check *minor* or
-*major*), builds and pushes the three images, writes the version to `k8s/` for ArgoCD and makes a GitHub release.
-Website, metrics backend and casino always share one version.
+Run the workflow *Build and Deploy* and choose what to build: frontend, backend (metrics), backend (casino). All are
+checked by default. It tests the chosen parts, raises the version (1.5.4 to 1.5.5, or check *minor* or *major*), builds
+and pushes their images, writes the version to `k8s/` for ArgoCD and makes a GitHub release. The new version is always
+counted from the highest one, a part that is not chosen keeps its old version.
 
 The casino needs a few things by hand before its first release, see [casino-server/README.md](casino-server/README.md).
 
