@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { useReducedMotion } from 'motion/react';
-import { canSplit, createDeck, dealerPlay, handValue, isBlackjack, settle, shuffle } from '../../lib/casino/blackjack.js';
-import { stakeOf } from '../../lib/casino/stake.js';
+import { canSplit, handValue } from '../../lib/casino/blackjack.js';
+import { canBet, stakeOf } from '../../lib/casino/stake.js';
 import BetChips from './BetChips.jsx';
 import PlayingCard from './PlayingCard.jsx';
-import usePendingWin from './usePendingWin.js';
+import useRound from './useRound.js';
 import DoubleOrNothing from './DoubleOrNothing.jsx';
 import { winSize } from '../../lib/casino/wins.js';
 import { useLang } from '../../i18n/LanguageContext.jsx';
@@ -32,41 +32,50 @@ function Hand({ label, cards, faceDown = false, moving = false, active = false, 
       </span>
       <div className={styles.hand}>
         {cards.map((c, i) => (
-          <PlayingCard key={`${c.rank}${c.suit}`} {...c} faceDown={faceDown && i === 1} />
+          <PlayingCard key={c.hole ? 'hole' : `${c.rank}${c.suit}`} {...c} faceDown={faceDown && i === 1} />
         ))}
       </div>
     </div>
   );
 }
 
-const done = (cards) => handValue(cards).total >= 21; // bust or 21 stands by itself
+const NO_ROUND = { phase: 'bet', hands: [], active: 0, dealer: [], split: false };
+const HIDDEN = { hole: true }; // the dealer's second card: only the server knows it
 
-// One player against the dealer. Dealer stands on all 17s, blackjack pays 3:2 (rounded down).
-// Two ten-value cards (= 20) can be split into two hands, each with its own bet; a 21 on a
-// split hand is not a blackjack. `deckFactory` lets tests stack the deck.
-export default function Blackjack({
-  bet,
-  setBet,
-  chips,
-  rng,
-  onChange,
-  onWin = () => {},
-  onRoundStart = () => {},
-  offer,
-  onAcceptOffer,
-  onDeclineOffer,
-  deckFactory,
-}) {
+const sameCard = (a, b) => a.rank === b.rank && a.suit === b.suit;
+
+// The server's hands with the time each card needs to fly in. Cards already on the table keep theirs,
+// new ones come one after another.
+function withDelays(hands, before) {
+  let fresh = 0;
+  return hands.map(({ cards, stake }, i) => ({
+    stake,
+    cards: cards.map((card) => {
+      const old = before[i]?.cards.find((c) => sameCard(c, card));
+      if (old) return old;
+      if (before.some((hand) => hand.cards.some((c) => sameCard(c, card)))) return { ...card, delay: 0 }; // moved by a split
+      fresh += 1;
+      return { ...card, delay: (fresh - 1) * STEP };
+    }),
+  }));
+}
+
+// One player against the dealer. The rules run on the server: the dealer stands on all 17s, blackjack
+// pays 3:2 (rounded down), two ten-value cards (= 20) can be split into two hands, each with its own bet.
+export default function Blackjack({ bet, setBet, chips, openRound, act, reveal, onWin, offer, onAcceptOffer, onDeclineOffer }) {
   const { t } = useLang();
   // phase: bet | play | reveal | done. hands: [{ cards, stake, outcome? }], active: index of the hand in play.
-  const [round, setRound] = useState({ phase: 'bet', hands: [], active: 0, dealer: [], deck: [], split: false });
-  const [message, setMessage] = useState(null);
-  const [moving, setMoving] = useState(false); // cards are flying: every button waits
+  // A round left open earlier goes on where it was.
+  const [round, setRound] = useState(() =>
+    openRound ? { ...openRound, hands: withDelays(openRound.hands, openRound.hands), dealer: [...openRound.dealer, HIDDEN] } : NO_ROUND,
+  );
+  const [message, setMessage] = useState(openRound ? { key: 'casino.blackjack.prompt' } : null);
+  const [moving, setMoving] = useState(false); // waiting for the server or for flying cards: every button waits
   const reduceMotion = useReducedMotion();
-  const pending = usePendingWin(chips, onChange);
+  const { play, finish } = useRound(act, reveal);
   const timers = useRef([]);
   const roundId = useRef(0);
-  const amount = stakeOf(bet, chips.get());
+  const amount = stakeOf(bet, chips);
 
   useEffect(() => () => timers.current.forEach(clearTimeout), []);
 
@@ -75,105 +84,71 @@ export default function Blackjack({
     else timers.current.push(setTimeout(fn, ms));
   };
 
-  // The outcome is known at once, but only shown (and paid) after the dealer's last card.
-  // `wait` is how long the cards already in the air still need.
-  function finish(hands, dealerStart, deck, split, wait) {
-    // The dealer only draws if at least one hand is still alive.
-    const alive = hands.some((h) => handValue(h.cards).total <= 21);
-    const natural = !split && isBlackjack(hands[0].cards);
-    const drawn = alive && !natural ? dealerPlay(dealerStart, deck).hand : dealerStart;
-    const dealer = drawn.map((c, i) => (i < dealerStart.length ? c : { ...c, delay: FLIP + (i - dealerStart.length) * DRAW }));
-    let back = 0;
-    let staked = 0;
-    const settled = hands.map((h) => {
-      const credit = Math.floor(settle(h.cards, dealer, h.stake, { split }));
-      back += credit;
-      staked += h.stake;
-      const outcome = credit > h.stake ? 'handWon' : credit === h.stake ? 'handPush' : 'handLost';
-      return { ...h, outcome };
+  // Puts the new cards on the table, which takes `wait` ms. Then the player goes on, or, when the
+  // server says the round is over, the dealer plays.
+  function show({ result, me }, hands, dealer, wait) {
+    const over = result.round;
+    const { active, split } = over ?? me.round;
+    setRound({ phase: 'play', hands, active, dealer, split });
+    if (over) {
+      after(wait, () => showDealer(result, hands, dealer));
+      return;
+    }
+    after(wait, () => {
+      finish();
+      setMoving(false);
+      setMessage({ key: 'casino.blackjack.prompt' });
     });
-    const profit = back - staked;
-    const extra = dealer.length - dealerStart.length;
-    const revealMs = extra > 0 ? FLIP + (extra - 1) * DRAW + FLY : FLIP;
+  }
 
-    pending.current = { won: back };
-    setMoving(true);
+  // The outcome is known by now, but only shown after the dealer's last card.
+  function showDealer({ round: over, returned, profit, natural }, hands, [first, hole]) {
+    const drawn = over.dealer.slice(2);
+    const dealer = [first, { ...hole, ...over.dealer[1] }, ...drawn.map((card, i) => ({ ...card, delay: FLIP + i * DRAW }))];
     setMessage(null);
-    after(wait, () => setRound({ phase: 'reveal', hands, active: -1, dealer, deck, split }));
-    after(wait + revealMs, () => {
-      pending.current = null;
-      chips.give(back);
-      setRound({ phase: 'done', hands: settled, active: -1, dealer, deck, split });
+    setRound({ phase: 'reveal', hands, active: -1, dealer, split: over.split });
+    after(drawn.length > 0 ? FLIP + (drawn.length - 1) * DRAW + FLY : FLIP, () => {
+      finish();
+      setRound({ phase: 'done', hands: hands.map((hand, i) => ({ ...hand, outcome: over.hands[i].outcome })), active: -1, dealer, split: over.split });
       setMoving(false);
       setMessage(
         profit > 0
           ? { key: 'casino.blackjack.win', vars: { amount: profit }, win: true }
           : { key: profit === 0 ? 'casino.blackjack.push' : 'casino.blackjack.lose' },
       );
-      onChange();
-      onWin(profit, winSize({ returned: back, stake: staked, natural }));
+      onWin(profit, winSize({ returned, stake: returned - profit, natural }));
     });
   }
 
-  // Put new cards on the table (they need `wait` ms to land), then go on with the next hand that
-  // still needs a decision, or let the dealer play.
-  function advance(hands, from, dealer, deck, split, wait) {
-    const next = hands.findIndex((h, i) => i > from && !done(h.cards));
-    setRound({ phase: 'play', hands, active: next, dealer, deck, split });
-    if (next === -1) {
-      finish(hands, dealer, deck, split, wait);
-      return;
-    }
-    if (wait === 0) return;
+  // Asks the server; null means nothing happened and the player may try again.
+  async function ask(path, body, stake) {
     setMoving(true);
-    after(wait, () => {
-      setMoving(false);
-      setMessage({ key: 'casino.blackjack.prompt' });
-    });
+    const answer = await play(path, body, stake);
+    if (!answer) setMoving(false);
+    return answer;
   }
 
-  function deal() {
-    if (moving || !chips.take(amount)) return;
-    onRoundStart();
+  async function deal() {
+    if (moving || !canBet(amount, chips)) return;
+    const answer = await ask('/blackjack/deal', { bet: amount }, amount);
+    if (!answer) return;
     roundId.current += 1;
-    const deck = deckFactory ? deckFactory() : shuffle(createDeck(), rng);
-    const dealt = deck.slice(0, 4).map((c, i) => ({ ...c, delay: i * STEP }));
-    const player = [dealt[0], dealt[2]];
-    const dealer = [dealt[1], { ...dealt[3], hole: true }];
-    onChange();
     setMessage(null);
-    // A blackjack on either side ends the round straight away.
-    const over = isBlackjack(player) || isBlackjack(dealer);
-    advance([{ cards: player, stake: amount }], over ? 0 : -1, dealer, deck.slice(4), false, 3 * STEP + FLY);
+    // One card each, twice: player, dealer, player, dealer.
+    const { hands, dealer } = answer.result.round ?? answer.me.round;
+    const [first, second] = hands[0].cards;
+    const mine = [{ stake: hands[0].stake, cards: [{ ...first, delay: 0 }, { ...second, delay: 2 * STEP }] }];
+    show(answer, mine, [{ ...dealer[0], delay: STEP }, { ...HIDDEN, delay: 3 * STEP }], 3 * STEP + FLY);
   }
 
-  function hit() {
-    const { hands, active, deck, dealer, split } = round;
-    const updated = hands.map((h, i) => (i === active ? { ...h, cards: [...h.cards, deck[0]] } : h));
-    const from = done(updated[active].cards) ? active : active - 1;
-    advance(updated, from, dealer, deck.slice(1), split, FLY);
-  }
-
-  function stand() {
-    advance(round.hands, round.active, round.dealer, round.deck, round.split, 0);
-  }
-
-  function split() {
-    const [{ cards, stake }] = round.hands;
-    if (!chips.take(stake)) return;
-    const { deck } = round;
-    const hands = [
-      { cards: [cards[0], deck[0]], stake },
-      { cards: [{ ...cards[1], delay: 0 }, { ...deck[1], delay: STEP }], stake },
-    ];
-    onChange();
-    // A hand that hits 21 straight away stands by itself.
-    advance(hands, -1, round.dealer, deck.slice(2), true, STEP + FLY);
+  async function move(name, stake, wait) {
+    const answer = await ask(`/blackjack/${name}`, {}, stake);
+    if (answer) show(answer, withDelays((answer.result.round ?? answer.me.round).hands, round.hands), round.dealer, wait);
   }
 
   const inRound = round.phase === 'play' || round.phase === 'reveal';
   const canSplitNow =
-    round.phase === 'play' && round.hands.length === 1 && canSplit(round.hands[0].cards) && chips.canBet(round.hands[0].stake);
+    round.phase === 'play' && round.hands.length === 1 && canSplit(round.hands[0].cards) && canBet(round.hands[0].stake, chips);
   const handLabel = (i) =>
     round.hands.length > 1 ? t('casino.blackjack.hand', { n: i + 1 }) : t('casino.blackjack.you');
   const hands = round.hands.length > 0 ? round.hands : [{ cards: [] }];
@@ -183,7 +158,7 @@ export default function Blackjack({
       <h2 id="bj-title" className={styles.title}>
         {t('casino.blackjack.title')}
       </h2>
-      <BetChips value={bet} onChange={setBet} balance={chips.get()} disabled={inRound} />
+      <BetChips value={bet} onChange={setBet} balance={chips} disabled={inRound} />
       <Hand
         key={`dealer-${roundId.current}`}
         label={t('casino.blackjack.dealer')}
@@ -219,20 +194,20 @@ export default function Blackjack({
       <div className={styles.controls}>
         {inRound ? (
           <>
-            <button type="button" className={styles.button} onClick={hit} disabled={moving}>
+            <button type="button" className={styles.button} onClick={() => move('hit', 0, FLY)} disabled={moving}>
               {t('casino.blackjack.hit')}
             </button>
-            <button type="button" className={`${styles.button} ${styles.alt}`} onClick={stand} disabled={moving}>
+            <button type="button" className={`${styles.button} ${styles.alt}`} onClick={() => move('stand', 0, 0)} disabled={moving}>
               {t('casino.blackjack.stand')}
             </button>
             {canSplitNow && (
-              <button type="button" className={`${styles.button} ${styles.alt}`} onClick={split} disabled={moving}>
+              <button type="button" className={`${styles.button} ${styles.alt}`} onClick={() => move('split', round.hands[0].stake, STEP + FLY)} disabled={moving}>
                 {t('casino.blackjack.split')}
               </button>
             )}
           </>
         ) : (
-          <button type="button" className={styles.button} onClick={deal} disabled={!chips.canBet(amount)}>
+          <button type="button" className={styles.button} onClick={deal} disabled={moving || !canBet(amount, chips)}>
             {t('casino.blackjack.deal')}
           </button>
         )}

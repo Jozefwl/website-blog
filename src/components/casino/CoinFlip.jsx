@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
 import { useReducedMotion } from 'motion/react';
-import { flipCoin } from '../../lib/casino/coin.js';
 import { useLang } from '../../i18n/LanguageContext.jsx';
 import styles from './CoinFlip.module.css';
 
@@ -82,11 +81,11 @@ function Tails() {
 }
 
 // Double or nothing: pick heads or tails, the 2 € coin flips, and the win doubles or goes.
-// `onSettle(won)` is called once, when the result is shown.
-export default function CoinFlip({ amount, rng, onSettle, onClose }) {
+// `onFlip(side)` asks the server, `onSettle(won)` is called once, when the result is shown.
+export default function CoinFlip({ amount, onFlip, onSettle, onClose }) {
   const reduceMotion = useReducedMotion();
   const { t } = useLang();
-  const [step, setStep] = useState('pick'); // pick | flipping | done
+  const [step, setStep] = useState('pick'); // pick | waiting | flipping | done
   const [choice, setChoice] = useState(null);
   const [result, setResult] = useState(null);
   const dialogRef = useRef(null);
@@ -102,8 +101,14 @@ export default function CoinFlip({ amount, rng, onSettle, onClose }) {
     onSettle(side === picked);
   }
 
-  function pick(side) {
-    const landed = flipCoin(rng);
+  async function pick(side) {
+    setStep('waiting');
+    const answer = await onFlip(side);
+    if (!answer) {
+      onClose();
+      return;
+    }
+    const landed = answer.result.side;
     setChoice(side);
     setResult(landed);
     if (reduceMotion) {
@@ -114,12 +119,13 @@ export default function CoinFlip({ amount, rng, onSettle, onClose }) {
     timer.current = setTimeout(() => reveal(landed, side), FLIP_MS);
   }
 
-  const close = () => step !== 'flipping' && onClose();
+  const turning = step === 'waiting' || step === 'flipping';
+  const close = () => !turning && onClose();
   const sideName = (side) => t(`casino.double.${side}`).toLowerCase();
   const won = step === 'done' && result === choice;
 
   let status = t('casino.double.pick');
-  if (step === 'flipping') status = t('casino.double.flipping');
+  if (turning) status = t('casino.double.flipping');
   if (step === 'done') {
     status = t(won ? 'casino.double.won' : 'casino.double.lost', { side: sideName(result), amount });
   }
@@ -174,7 +180,7 @@ export default function CoinFlip({ amount, rng, onSettle, onClose }) {
               </button>
             </>
           )}
-          {step !== 'flipping' && (
+          {!turning && (
             <button type="button" className={styles.close} onClick={close}>
               {t('casino.double.close')}
             </button>

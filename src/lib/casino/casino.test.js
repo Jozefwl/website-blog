@@ -1,20 +1,14 @@
 import { describe, expect, test } from 'vitest';
 import { createRng } from './rng.js';
-import { createChipStore } from './chips.js';
 import { SLOT_PAYTABLE, SLOT_SYMBOLS, expectedSlotReturn, slotPayout, spinReels } from './slots.js';
 import { canSplit, createDeck, dealerPlay, handValue, isBlackjack, settle, shuffle } from './blackjack.js';
 import { flipCoin } from './coin.js';
 import { WHEEL_ORDER, colorOf, pocketAngle, roulettePayout, spinWheel, tablePayout } from './roulette.js';
 import { ballPosition, planBallPath } from './wheelMotion.js';
-import { BANK_START, connectDelay, createBank, formatMoney, parseAmount } from './gateway.js';
+import { connectDelay, formatMoney, parseAmount } from './gateway.js';
 
 const card = (rank, suit = '♠') => ({ rank, suit });
 const hand = (...ranks) => ranks.map((r) => card(r));
-
-function fakeStorage(initial) {
-  const data = new Map(initial == null ? [] : [['casino.chips', initial]]);
-  return { getItem: (k) => (data.has(k) ? data.get(k) : null), setItem: (k, v) => data.set(k, String(v)), data };
-}
 
 describe('rng', () => {
   test('same seed, same sequence, all in [0, 1)', () => {
@@ -24,51 +18,6 @@ describe('rng', () => {
     expect(seqA).toEqual(Array.from({ length: 5 }, b));
     for (const v of seqA) expect(v >= 0 && v < 1).toBe(true);
   });
-});
-
-describe('chips', () => {
-  test('starts at 1000 and takes valid bets only', () => {
-    const chips = createChipStore(fakeStorage());
-    expect(chips.get()).toBe(1000);
-    expect(chips.take(100)).toBe(true);
-    expect(chips.get()).toBe(900);
-    for (const bad of [0, -5, 1.5, 901, NaN, '10']) {
-      expect(chips.take(bad)).toBe(false);
-    }
-    expect(chips.get()).toBe(900);
-  });
-
-  test('give and persist', () => {
-    const storage = fakeStorage();
-    const chips = createChipStore(storage);
-    chips.take(100);
-    chips.give(50);
-    expect(chips.get()).toBe(950);
-    expect(storage.data.get('casino.chips')).toBe('950');
-    expect(createChipStore(storage).get()).toBe(950);
-  });
-
-  test.each(['abc', '-5', '1.5', ''])('corrupt stored value %j falls back to 1000', (stored) => {
-    expect(createChipStore(fakeStorage(stored)).get()).toBe(1000);
-  });
-
-  test('throwing or missing storage still works in memory', () => {
-    const throwing = {
-      getItem() {
-        throw new Error('blocked');
-      },
-      setItem() {
-        throw new Error('blocked');
-      },
-    };
-    for (const storage of [throwing, null]) {
-      const chips = createChipStore(storage);
-      expect(chips.get()).toBe(1000);
-      expect(chips.take(10)).toBe(true);
-      expect(chips.get()).toBe(990);
-    }
-  });
-
 });
 
 describe('slots', () => {
@@ -265,28 +214,6 @@ describe('JozefPay gateway', () => {
       const ms = connectDelay(rng);
       expect(ms >= 5000 && ms <= 15000).toBe(true);
     }
-  });
-
-  test('the bank starts with 10,000 and pays out only what it has', () => {
-    const storage = fakeStorage();
-    const bank = createBank(storage);
-    expect(BANK_START).toBe(10000);
-    expect(bank.get()).toBe(10000);
-    expect(bank.take(10001)).toBe(false);
-    expect(bank.take(2500)).toBe(true);
-    expect(createBank(storage).get()).toBe(7500); // persisted
-  });
-
-  test('a balance saved before the start amount changed is left alone', () => {
-    const storage = fakeStorage();
-    storage.setItem('jozefpay.bank', '100000');
-    expect(createBank(storage).get()).toBe(100000);
-  });
-
-  test('the bank is stored apart from the chips', () => {
-    const storage = fakeStorage();
-    createBank(storage).take(5000);
-    expect(createChipStore(storage).get()).toBe(1000);
   });
 
   test.each([

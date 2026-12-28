@@ -1,10 +1,6 @@
-import { createChipStore } from './chips.js';
-
 // JozefPay: the (fictional) payment gateway behind the casino's "Add funds" button.
-// The "bank account" is play money too, kept in the visitor's browser next to the chips.
+// The "bank account" is play money too, kept by the casino server next to the chips.
 export const BANK_START = 10000;
-
-export const createBank = (storage) => createChipStore(storage, { start: BANK_START, key: 'jozefpay.bank' });
 
 // Slow to connect (a random 5 to 15 seconds), fast once you pay.
 export const connectDelay = (rng) => 5000 + Math.floor(rng() * 10001);

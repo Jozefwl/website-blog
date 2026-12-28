@@ -112,6 +112,21 @@ export default {
     bet: 'Bet',
     allIn: 'All in',
     plusChips: '+{count} chips',
+    gate: {
+      name: 'Enter name',
+      createPin: 'Create PIN (4 digits)',
+      enterPin: 'Enter PIN',
+      enter: 'Enter casino',
+      wrongPin: 'Wrong PIN. Tries left: {count}',
+      locked: 'Too many wrong PINs. Try again in {count} min.',
+      tooMany: 'Too many tries. Come back later.',
+      offline: 'The casino lost its bet for electric bill money. Server offline.',
+      logOut: 'Log out',
+    },
+    lists: {
+      winners: 'Biggest gamblers',
+      losers: 'Losers',
+    },
     slots: {
       title: 'Slots',
       intro: 'Three of a kind wins. Three screws is the jackpot.',

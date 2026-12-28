@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { useReducedMotion } from 'motion/react';
-import { SLOT_PAYTABLE, pickSymbol, slotPayout, spinReels } from '../../lib/casino/slots.js';
-import { stakeOf } from '../../lib/casino/stake.js';
+import { SLOT_PAYTABLE, pickSymbol } from '../../lib/casino/slots.js';
+import { canBet, stakeOf } from '../../lib/casino/stake.js';
 import BetChips from './BetChips.jsx';
 import SlotSymbol, { SymbolDefs } from './SlotSymbols.jsx';
 import DoubleOrNothing from './DoubleOrNothing.jsx';
-import usePendingWin from './usePendingWin.js';
+import useRound from './useRound.js';
 import { winSize } from '../../lib/casino/wins.js';
 import { useLang } from '../../i18n/LanguageContext.jsx';
 import styles from './casino.module.css';
@@ -26,15 +26,18 @@ const reelMs = (i, suspense) => REEL_BASE_MS + i * REEL_STAGGER_MS + (suspense &
 const filler = (count) => Array.from({ length: count }, () => pickSymbol(Math.random));
 const columnFor = (symbol) => [...filler(1), symbol, ...filler(1)];
 
-export default function Slots({ bet, setBet, chips, rng, onChange, onWin = () => {}, onRoundStart = () => {}, offer, onAcceptOffer, onDeclineOffer }) {
+export default function Slots({ bet, setBet, chips, act, reveal, onWin, offer, onAcceptOffer, onDeclineOffer }) {
   const reduceMotion = useReducedMotion();
   const { t } = useLang();
   const [columns, setColumns] = useState(() => ['cpu', 'ram', 'drive'].map(columnFor));
+  const [waiting, setWaiting] = useState(false); // for the server
   const [strips, setStrips] = useState(null); // while spinning: new column, filler, old column
   const [suspense, setSuspense] = useState(false);
   const [message, setMessage] = useState({ key: 'casino.slots.intro' });
-  const pending = usePendingWin(chips, onChange);
-  const amount = stakeOf(bet, chips.get());
+  const round = useRound(act, reveal);
+  const busy = useRef(false); // from the press until the reels stand still
+  const reelTimer = useRef(null);
+  const amount = stakeOf(bet, chips);
   const [auto, setAuto] = useState(false);
   const autoRef = useRef(false);
   const autoTimer = useRef(null);
@@ -46,16 +49,22 @@ export default function Slots({ bet, setBet, chips, rng, onChange, onWin = () =>
     setAuto(false);
   };
 
-  useEffect(() => () => clearTimeout(autoTimer.current), []);
+  useEffect(
+    () => () => {
+      autoRef.current = false;
+      clearTimeout(autoTimer.current);
+      clearTimeout(reelTimer.current);
+    },
+    [],
+  );
 
-  function settle(result, next, won, stake) {
-    pending.current = null;
-    chips.give(won);
+  function settle({ symbols, returned: won }, next, stake) {
+    busy.current = false;
+    round.finish();
     setColumns(next);
     setStrips(null);
     setMessage(won > 0 ? { key: 'casino.plusChips', vars: { count: won }, win: true } : { key: 'casino.slots.lose' });
-    onChange();
-    onWin(won - stake, winSize({ returned: won, stake, jackpot: result[0] === 'screw' }));
+    onWin(won - stake, winSize({ returned: won, stake, jackpot: symbols[0] === 'screw' }));
     if (autoRef.current && won > 0) stopAuto(); // a win ends autospin
     else if (autoRef.current) {
       autoTimer.current = setTimeout(() => {
@@ -67,22 +76,33 @@ export default function Slots({ bet, setBet, chips, rng, onChange, onWin = () =>
 
   // Returns false when the spin could not start (not enough chips, or reels still turning).
   function spin() {
-    if (pending.current || !chips.take(amount)) return false;
-    onRoundStart();
-    const result = spinReels(rng);
-    const won = slotPayout(result, amount);
-    const next = result.map(columnFor);
-    const waiting = result[0] === result[1];
-    onChange();
-    if (reduceMotion) {
-      settle(result, next, won, amount);
-      return true;
-    }
-    setSuspense(waiting);
-    setStrips(next.map((column, i) => [...column, ...filler(14 + i * 6 + (waiting && i === 2 ? 14 : 0)), ...columns[i]]));
+    if (busy.current || !canBet(amount, chips)) return false;
+    busy.current = true;
+    setWaiting(true);
     setMessage({ key: 'casino.slots.spinning' });
-    pending.current = { won, timer: setTimeout(() => settle(result, next, won, amount), reelMs(2, waiting) + SETTLE_MS) };
+    round.play('/slots', { bet: amount }, amount).then((answer) => {
+      setWaiting(false);
+      if (answer) roll(answer.result, amount);
+      else {
+        busy.current = false;
+        setMessage({ key: 'casino.slots.intro' });
+        stopAuto();
+      }
+    });
     return true;
+  }
+
+  function roll(result, stake) {
+    const { symbols } = result;
+    const next = symbols.map(columnFor);
+    const tense = symbols[0] === symbols[1];
+    if (reduceMotion) {
+      settle(result, next, stake);
+      return;
+    }
+    setSuspense(tense);
+    setStrips(next.map((column, i) => [...column, ...filler(14 + i * 6 + (tense && i === 2 ? 14 : 0)), ...columns[i]]));
+    reelTimer.current = setTimeout(() => settle(result, next, stake), reelMs(2, tense) + SETTLE_MS);
   }
   spinRef.current = spin;
 
@@ -93,10 +113,11 @@ export default function Slots({ bet, setBet, chips, rng, onChange, onWin = () =>
     }
     autoRef.current = true;
     setAuto(true);
-    if (!pending.current && !spin()) stopAuto();
+    if (!busy.current && !spin()) stopAuto();
   }
 
-  const spinning = strips !== null;
+  const rolling = strips !== null;
+  const spinning = waiting || rolling;
   const symbolName = (symbol) => t(`casino.slots.symbols.${symbol}`);
 
   return (
@@ -104,19 +125,19 @@ export default function Slots({ bet, setBet, chips, rng, onChange, onWin = () =>
       <h2 id="slots-title" className={styles.title}>
         {t('casino.slots.title')}
       </h2>
-      <BetChips value={bet} onChange={setBet} balance={chips.get()} disabled={auto || spinning} />
+      <BetChips value={bet} onChange={setBet} balance={chips} disabled={auto || spinning} />
       <SymbolDefs />
-      <div className={`${styles.window} ${message.win ? styles.won : ''} ${spinning && suspense ? styles.suspense : ''}`} aria-busy={spinning}>
+      <div className={`${styles.window} ${message.win ? styles.won : ''} ${rolling && suspense ? styles.suspense : ''}`} aria-busy={spinning}>
         {columns.map((column, i) => (
           <div key={i} className={styles.reel}>
             <div
-              key={spinning ? 'spinning' : 'still'}
-              className={spinning ? `${styles.strip} ${styles.rolling}` : styles.strip}
-              style={spinning ? { '--steps': strips[i].length - 3, animationDuration: `${reelMs(i, suspense)}ms` } : undefined}
+              key={rolling ? 'rolling' : 'still'}
+              className={rolling ? `${styles.strip} ${styles.rolling}` : styles.strip}
+              style={rolling ? { '--steps': strips[i].length - 3, animationDuration: `${reelMs(i, suspense)}ms` } : undefined}
             >
-              {(spinning ? strips[i] : column).map((symbol, row) => (
+              {(rolling ? strips[i] : column).map((symbol, row) => (
                 <span key={row} className={styles.cell}>
-                  <SlotSymbol id={symbol} label={!spinning && row === 1 ? symbolName(symbol) : undefined} />
+                  <SlotSymbol id={symbol} label={!rolling && row === 1 ? symbolName(symbol) : undefined} />
                 </span>
               ))}
             </div>
@@ -125,7 +146,7 @@ export default function Slots({ bet, setBet, chips, rng, onChange, onWin = () =>
         <span className={styles.payline} aria-hidden="true" />
       </div>
       <div className={styles.controls}>
-        <button type="button" className={styles.button} onClick={spin} disabled={auto || spinning || !chips.canBet(amount)}>
+        <button type="button" className={styles.button} onClick={spin} disabled={auto || spinning || !canBet(amount, chips)}>
           {t(spinning ? 'casino.slots.spinning' : 'casino.slots.spin')}
         </button>
         <button
@@ -133,7 +154,7 @@ export default function Slots({ bet, setBet, chips, rng, onChange, onWin = () =>
           className={`${styles.button} ${auto ? styles.on : styles.alt}`}
           aria-pressed={auto}
           onClick={toggleAuto}
-          disabled={!auto && !chips.canBet(amount)}
+          disabled={!auto && !canBet(amount, chips)}
         >
           {t('casino.slots.auto')}
         </button>

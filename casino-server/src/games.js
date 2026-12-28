@@ -3,6 +3,7 @@ import { COIN_SIDES, flipCoin } from '../../src/lib/casino/coin.js';
 import { CONTRACT_PAYOUT } from '../../src/lib/casino/gateway.js';
 import { spinWheel, tablePayout } from '../../src/lib/casino/roulette.js';
 import { slotPayout, spinReels } from '../../src/lib/casino/slots.js';
+import { MAX_BET } from '../../src/lib/casino/stake.js';
 import { GameError } from './errors.js';
 
 // Every action takes the player, the request and { rng, now }, and returns { state, result }: the
@@ -11,7 +12,6 @@ import { GameError } from './errors.js';
 //   score  everything won minus everything bet. Only `book` changes it.
 //   offer  the last win, while it can still be doubled.
 
-const MAX_BET = 1_000_000_000; // 10,000 times this is still an exact number
 const MAX_TABLE_BETS = 43; // every field of the roulette table
 const CONTRACT_PAUSE_MS = 3000; // nobody taps 30 times faster
 const OUTSIDE_BETS = ['red', 'black', 'odd', 'even', 'low', 'high'];

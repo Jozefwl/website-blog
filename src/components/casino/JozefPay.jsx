@@ -6,17 +6,18 @@ import styles from './JozefPay.module.css';
 
 // JozefPay: a fake card-payment page that pops up over the casino. Corporate white, navy and
 // gold, like a real checkout, but it only ever asks for an amount and only moves play money
-// between the browser-stored "bank" and the chips: pay into the casino, or cash out of it.
+// between the "bank" and the chips: pay into the casino, or cash out of it.
 // "I ran out of money" opens the blood contract, which pays into the bank and returns to the form.
-// Steps: connecting (5-15 s) -> form -> processing (0.5 s) -> checkmark (1 s) -> closes. The money moves when the checkmark appears; while it is
-// processing the window can't be closed.
+// Steps: connecting (5-15 s) -> form -> processing (0.5 s) -> checkmark (1 s) -> closes. The money
+// moves when the checkmark appears; while it is processing the window can't be closed.
+// `onPay(direction, amount)` and `onContract()` ask the server and answer whether it worked.
 const SUCCESS_MS = 1000;
 // "Cashout to real bank account": the answer is a picture, shown for 5 s, then the gateway closes.
 // The IBAN / BIC typed in are never sent or stored anywhere, and are cleared on Send.
 const FINGER_SRC = 'https://cdn.waldhauser.sk/icons/middlefinger.png';
 const FINGER_MS = 5000;
 
-export default function JozefPay({ bank, chips, onPaid, onClose, onContractTap, delayRng = Math.random }) {
+export default function JozefPay({ bank: balance, chips: chipBalance, onPay, onContract, onClose, onContractTap, delayRng = Math.random }) {
   const { lang, t } = useLang();
   const money = (n) => formatMoney(n, lang);
   const [step, setStep] = useState('connecting'); // connecting | form | contract | processing | done
@@ -47,8 +48,6 @@ export default function JozefPay({ bank, chips, onPaid, onClose, onContractTap, 
     if (!busy) onClose();
   };
 
-  const balance = bank.get();
-  const chipBalance = chips.get();
   const amount = parseAmount(raw);
   const valid = Number.isInteger(amount);
   const insufficient = valid && mode === 'in' && amount > balance;
@@ -59,10 +58,11 @@ export default function JozefPay({ bank, chips, onPaid, onClose, onContractTap, 
     event.preventDefault();
     if (!canPay) return;
     setStep('processing');
-    later(() => {
-      const [from, to] = mode === 'in' ? [bank, chips] : [chips, bank];
-      if (from.take(amount)) to.give(amount);
-      onPaid();
+    later(async () => {
+      if (!(await onPay(mode, amount))) {
+        setStep('form');
+        return;
+      }
       setStep('done');
       later(onClose, SUCCESS_MS);
     }, PAY_MS);
@@ -86,11 +86,11 @@ export default function JozefPay({ bank, chips, onPaid, onClose, onContractTap, 
     setStep('contract');
   }
 
-  function contractPaid() {
-    bank.give(CONTRACT_PAYOUT);
+  async function contractPaid() {
+    const paid = await onContract();
     // A short pause, so a tap too many doesn't land on whatever the form has in the same place.
     later(() => {
-      setToppedUp(true);
+      setToppedUp(paid);
       setStep('form');
     }, SUCCESS_MS);
   }

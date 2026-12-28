@@ -112,6 +112,21 @@ export default {
     bet: 'Stávka',
     allIn: 'All in',
     plusChips: '+{count} žetónov',
+    gate: {
+      name: 'Zadaj meno',
+      createPin: 'Vytvor si PIN (4 číslice)',
+      enterPin: 'Zadaj PIN',
+      enter: 'Vstúpiť do kasína',
+      wrongPin: 'Nesprávny PIN. Zostávajúce pokusy: {count}',
+      locked: 'Priveľa nesprávnych PINov. Skús to znova o {count} min.',
+      tooMany: 'Priveľa pokusov. Vráť sa neskôr.',
+      offline: 'Prepili sme elektriku na server. Server je offline.',
+      logOut: 'Odhlásiť sa',
+    },
+    lists: {
+      winners: 'Najväčší frajeri',
+      losers: 'Lúzri',
+    },
     slots: {
       title: 'Automaty',
       intro: 'Trojica vyhráva. Tri skrutky sú jackpot.',

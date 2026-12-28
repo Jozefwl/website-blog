@@ -1,5 +1,6 @@
 import { ObjectId } from 'mongodb';
 import { BANK_START } from '../../src/lib/casino/gateway.js';
+import { cleanName as parseName, isPin } from '../../src/lib/casino/names.js';
 import { GameError } from './errors.js';
 import { createPins } from './pins.js';
 
@@ -8,18 +9,15 @@ const MAX_WRONG_PINS = 3;
 const LOCK_MS = 60 * 60 * 1000;
 const LIST_SIZE = 15;
 const DUPLICATE_KEY = 11000;
-// Latin letters with accents, digits, space, - and _; at least one letter or digit.
-const NAME = /^(?=.*[\p{Script=Latin}0-9])[\p{Script=Latin}0-9 _-]{2,20}$/u;
-const PIN = /^[0-9]{4}$/;
 
 function cleanName(raw) {
-  const name = typeof raw === 'string' ? raw.normalize('NFC').trim() : '';
-  if (!NAME.test(name)) throw new GameError(400, 'bad_name');
-  return { name: name.replace(/ +/g, ' '), key: name.replace(/ +/g, ' ').toLowerCase() };
+  const parsed = parseName(raw);
+  if (!parsed) throw new GameError(400, 'bad_name');
+  return parsed;
 }
 
 function checkPin(pin) {
-  if (typeof pin !== 'string' || !PIN.test(pin)) throw new GameError(400, 'bad_pin');
+  if (!isPin(pin)) throw new GameError(400, 'bad_pin');
 }
 
 // One document per player. `rev` grows with every change of the money, so of two changes based on

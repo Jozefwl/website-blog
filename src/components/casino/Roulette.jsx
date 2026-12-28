@@ -1,12 +1,12 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useReducedMotion } from 'motion/react';
-import { colorOf, spinWheel, tablePayout } from '../../lib/casino/roulette.js';
-import { stakeOf } from '../../lib/casino/stake.js';
+import { colorOf } from '../../lib/casino/roulette.js';
+import { MAX_BET, canBet, stakeOf } from '../../lib/casino/stake.js';
 import BetChips from './BetChips.jsx';
 import BettingTable from './BettingTable.jsx';
 import RouletteWheel from './RouletteWheel.jsx';
 import DoubleOrNothing from './DoubleOrNothing.jsx';
-import usePendingWin from './usePendingWin.js';
+import useRound from './useRound.js';
 import { winSize } from '../../lib/casino/wins.js';
 import { useLang } from '../../i18n/LanguageContext.jsx';
 import styles from './casino.module.css';
@@ -15,19 +15,22 @@ const WHEEL_MS = 5000;
 
 // European wheel: a number pays 35:1, outside bets pay 1:1, zero loses every outside bet.
 // Bets are only placed on the table; the chips are taken on Spin. They stay for the next spin.
-export default function Roulette({ bet, setBet, chips, rng, onChange, onWin = () => {}, onRoundStart = () => {}, offer, onAcceptOffer, onDeclineOffer }) {
+export default function Roulette({ bet, setBet, chips, act, reveal, onWin, offer, onAcceptOffer, onDeclineOffer }) {
   const reduceMotion = useReducedMotion();
   const { t } = useLang();
   const [bets, setBets] = useState({}); // { [field]: { type, value, amount } }
   const [spin, setSpin] = useState(null);
   const [settled, setSettled] = useState(true);
   const wheelRef = useRef(null);
-  const pending = usePendingWin(chips, onChange);
+  const round = useRound(act, reveal);
+  const wheelTimer = useRef(null);
   const [last, setLast] = useState(null);
   const [message, setMessage] = useState({ key: 'casino.roulette.intro' });
   const placed = Object.values(bets);
   const total = placed.reduce((sum, { amount }) => sum + amount, 0);
-  const left = Math.max(0, chips.get() - total); // chips that are not on the table yet
+  const left = Math.max(0, Math.min(chips, MAX_BET) - total); // chips that are not on the table yet
+
+  useEffect(() => () => clearTimeout(wheelTimer.current), []);
 
   function place({ key, type, value }) {
     const amount = stakeOf(bet, left);
@@ -35,32 +38,32 @@ export default function Roulette({ bet, setBet, chips, rng, onChange, onWin = ()
     setBets({ ...bets, [key]: { type, value, amount: (bets[key]?.amount ?? 0) + amount } });
   }
 
-  function settle(result, won, stake) {
-    pending.current = null;
-    chips.give(won);
-    setLast(result);
+  function settle({ number, returned: won }, stake) {
+    round.finish();
+    setLast(number);
     setSettled(true);
     setMessage(won > 0 ? { key: 'casino.plusChips', vars: { count: won }, win: won > stake } : { key: 'casino.roulette.lose' });
-    onChange();
     onWin(won - stake, winSize({ returned: won, stake }));
   }
 
-  function play() {
-    if (!settled || !chips.take(total)) return;
-    onRoundStart();
-    const result = spinWheel(rng);
-    const won = tablePayout(placed, result);
-    onChange();
-    setSpin({ result, durationMs: reduceMotion ? 0 : WHEEL_MS });
-    if (reduceMotion) {
-      settle(result, won, total);
+  async function play() {
+    if (!settled || !canBet(total, chips)) return;
+    setSettled(false);
+    setMessage({ key: 'casino.roulette.noMoreBets' });
+    const answer = await round.play('/roulette', { bets: placed }, total);
+    if (!answer) {
+      setSettled(true);
+      setMessage({ key: 'casino.roulette.intro' });
       return;
     }
-    setSettled(false);
+    setSpin({ result: answer.result.number, durationMs: reduceMotion ? 0 : WHEEL_MS });
+    if (reduceMotion) {
+      settle(answer.result, total);
+      return;
+    }
     // On a phone the wheel is above the table: bring it back into view.
     wheelRef.current?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' });
-    setMessage({ key: 'casino.roulette.noMoreBets' });
-    pending.current = { won, timer: setTimeout(() => settle(result, won, total), WHEEL_MS) };
+    wheelTimer.current = setTimeout(() => settle(answer.result, total), WHEEL_MS);
   }
 
   return (
@@ -93,7 +96,7 @@ export default function Roulette({ bet, setBet, chips, rng, onChange, onWin = ()
         {total > 0 && t('casino.double.stake', { amount: total })}
       </p>
       <div className={styles.controls}>
-        <button type="button" className={styles.button} onClick={play} disabled={!settled || !chips.canBet(total)}>
+        <button type="button" className={styles.button} onClick={play} disabled={!settled || !canBet(total, chips)}>
           {t(settled ? 'casino.slots.spin' : 'casino.slots.spinning')}
         </button>
         <button type="button" className={`${styles.button} ${styles.alt}`} onClick={() => setBets({})} disabled={!settled || total === 0}>

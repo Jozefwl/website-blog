@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { after, before, beforeEach, describe, test } from 'node:test';
 import { createDeck, shuffle } from '../../src/lib/casino/blackjack.js';
 import { createRng } from '../../src/lib/casino/rng.js';
+import { stackedRandoms } from '../../src/test/stackDeck.js';
 import { newPlayer, startTestApp } from './helpers.js';
 
 let app;
@@ -17,20 +18,7 @@ const random = (...values) => {
 const card = (text) => ({ rank: text.slice(0, -1), suit: text.slice(-1) });
 const names = (cards) => cards.map((c) => c.rank + c.suit);
 
-/** Random numbers that make the server's shuffle put exactly these cards on top. */
-function stackDeck(...top) {
-  const wanted = top.map(card);
-  const same = (a, b) => a.rank === b.rank && a.suit === b.suit;
-  const target = [...wanted, ...createDeck().filter((c) => !wanted.some((w) => same(w, c)))];
-  const deck = createDeck();
-  const values = [];
-  for (let i = deck.length - 1; i > 0; i -= 1) {
-    const j = deck.findIndex((c) => same(c, target[i]));
-    values.push((j + 0.5) / (i + 1));
-    [deck[i], deck[j]] = [deck[j], deck[i]];
-  }
-  random(...values);
-}
+const stackDeck = (...top) => random(...stackedRandoms(...top));
 
 test('the stacked deck used below works', () => {
   stackDeck('K♠', '2♥', 'A♦');

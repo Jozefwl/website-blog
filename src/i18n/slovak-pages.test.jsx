@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, test, vi } from 'vitest';
+import { click, fakeCasino, flush } from '../test/casino.jsx';
 import { LanguageProvider } from './LanguageContext.jsx';
 
 vi.mock('../hooks/useServiceStatus.js', () => ({ useServiceStatus: () => ({ summary: null, error: null }) }));
@@ -69,38 +70,49 @@ describe('the whole site in Slovak', () => {
     expect(within(card).getByRole('link', { name: 'Prečítať prácu →' })).toBeInTheDocument();
   });
 
-  test('the casino and JozefPay speak Slovak', () => {
+  test('the casino and JozefPay speak Slovak', async () => {
     vi.useFakeTimers();
-    renderSk(<Casino storage={null} gatewayRng={() => 0} />, '/casino');
+    renderSk(<Casino api={fakeCasino({ signedIn: false }).api} gatewayRng={() => 0} />, '/casino');
+    await flush();
+    expect(screen.getByRole('region', { name: 'Najväčší frajeri' })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Lúzri' })).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Zadaj meno'), { target: { value: 'Ľudmila' } });
+    await click(screen.getByRole('button', { name: 'Vstúpiť do kasína' }));
+    fireEvent.change(screen.getByLabelText('Vytvor si PIN (4 číslice)'), { target: { value: '1234' } });
+    await click(screen.getByRole('button', { name: 'Vstúpiť do kasína' }));
+    expect(screen.getByRole('button', { name: 'Odhlásiť sa' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 1, name: 'Kasíno' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Točiť' })).toBeInTheDocument();
     expect(screen.getByRole('table', { name: 'Výplaty' })).toHaveTextContent('SKRUTKA');
-    fireEvent.click(screen.getByRole('button', { name: 'Ruleta' }));
+    await click(screen.getByRole('button', { name: 'Ruleta' }));
     expect(screen.getByLabelText('Stávka na')).toHaveTextContent('Červená');
     expect(screen.getByRole('button', { name: 'Vzdať sa' })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Blackjack' }));
+    await click(screen.getByRole('button', { name: 'Blackjack' }));
     expect(screen.getByRole('button', { name: 'Rozdať' })).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Pridať prostriedky' }));
+    await click(screen.getByRole('button', { name: 'Pridať prostriedky' }));
     const dialog = screen.getByRole('dialog', { name: /JozefPay/ });
     expect(within(dialog).getByRole('status')).toHaveTextContent('Pripájanie k JozefPay…');
     act(() => vi.advanceTimersByTime(5000));
+    await flush();
     expect(within(dialog).getByText('10 000,00 €')).toBeInTheDocument();
     fireEvent.change(within(dialog).getByLabelText('Suma'), { target: { value: '200000' } });
     expect(within(dialog).getByRole('alert')).toHaveTextContent('Nedostatočný zostatok');
     expect(dialog).toHaveTextContent(/fiktívna platobná služba/);
 
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Došli mi peniaze' }));
+    await click(within(dialog).getByRole('button', { name: 'Došli mi peniaze' }));
     expect(within(dialog).getByRole('heading', { name: 'Krvavá zmluva' })).toBeInTheDocument();
     expect(dialog).toHaveTextContent(
       'Týmto podpisom a 30x kliknutím na tlačidlo predávam vlastníctvo všetkého svojho majetku a duševného vlastníctva Jozefovi Waldhauserovi.',
     );
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Podpísať' }));
+    await click(within(dialog).getByRole('button', { name: 'Podpísať' }));
     const tap = within(dialog).getByRole('button', { name: '30x KLIK!' });
     for (let i = 0; i < 26; i += 1) fireEvent.click(tap);
     expect(tap).toHaveTextContent('OH ÁNO...');
     for (let i = 0; i < 4; i += 1) fireEvent.click(tap);
+    await flush();
     act(() => vi.advanceTimersByTime(1000));
+    await flush();
     expect(dialog).toHaveTextContent(/3\s000,00\s€ bolo pridaných na Váš účet\./);
   });
 });
