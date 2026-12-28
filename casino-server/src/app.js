@@ -2,13 +2,16 @@ import express from 'express';
 import helmet from 'helmet';
 import jwt from 'jsonwebtoken';
 import { GameError, errorHandler } from './errors.js';
+import { ACTIONS, roundView } from './games.js';
 import { createLimits } from './limits.js';
 import { createPlayers } from './players.js';
 
 const TOKEN_LIFE = '30d';
 
 // What a player may see of their own account.
-export const publicState = ({ name, chips, bank, score, offer, round }) => ({ name, chips, bank, score, offer, round });
+export const publicState = ({ name, chips, bank, score, offer, round }) => ({
+  name, chips, bank, score, offer, round: round && roundView(round),
+});
 
 // `rng` gives numbers in [0, 1) for the games, `now` the time in ms; tests bring their own.
 export async function createApp({ db, config, rng, now = Date.now }) {
@@ -74,6 +77,13 @@ export async function createApp({ db, config, rng, now = Date.now }) {
     if (!player) throw new GameError(401, 'login_needed');
     res.json({ me: publicState(player) });
   });
+
+  for (const [path, action] of Object.entries(ACTIONS)) {
+    app.post(path, requirePlayer, limits.plays, async (req, res) => {
+      const { player, result } = await players.update(req.playerId, (state) => action(state, req.body, { rng, now: now() }));
+      res.json({ result, me: publicState(player) });
+    });
+  }
 
   app.use(() => {
     throw new GameError(404, 'not_found');
