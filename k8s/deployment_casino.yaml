@@ -5,7 +5,7 @@ metadata:
   namespace: apps
   labels:
     app: casino-api
-    version: 1.5.1
+    version: 1.6.0
 spec:
   # One is enough. Money, rounds and locked names are in MongoDB, so two may overlap during an update.
   replicas: 1
@@ -21,7 +21,7 @@ spec:
     metadata:
       labels:
         app: casino-api
-        version: 1.5.1
+        version: 1.6.0
     spec:
       automountServiceAccountToken: false
       nodeSelector:
@@ -31,7 +31,7 @@ spec:
       containers:
         - name: casino-api
           # 0.0.0 was never built, the first release writes a real version here.
-          image: harbor.waldoserver.top/cloud/casino-api:1.5.1
+          image: harbor.waldoserver.top/cloud/casino-api:1.6.0
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 5000
