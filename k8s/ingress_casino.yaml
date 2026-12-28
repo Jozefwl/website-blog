@@ -1,0 +1,28 @@
+# DNS for casino-api.waldhauser.sk must point at the cluster before the first sync, Let's Encrypt checks it.
+# It must go through Cloudflare: the limits per visitor trust its CF-Connecting-IP header.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: casino-api
+  namespace: apps
+  labels:
+    app: casino-api
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt-prod
+spec:
+  ingressClassName: traefik
+  tls:
+    - hosts:
+        - casino-api.waldhauser.sk
+      secretName: casino-api-waldhauser-sk-tls
+  rules:
+    - host: casino-api.waldhauser.sk
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: casino-api
+                port:
+                  number: 80

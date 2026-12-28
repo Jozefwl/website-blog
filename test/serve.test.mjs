@@ -83,5 +83,6 @@ test('CSP allows Cloudflare Web Analytics but no inline scripts', () => {
   );
   assert.ok(csp['script-src'].includes('https://static.cloudflareinsights.com'));
   assert.ok(csp['connect-src'].includes('https://cloudflareinsights.com'));
+  assert.ok(csp['connect-src'].includes('https://casino-api.waldhauser.sk'));
   assert.ok(!csp['script-src'].includes("'unsafe-inline'"));
 });

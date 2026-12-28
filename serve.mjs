@@ -19,7 +19,7 @@ export const SECURITY_HEADERS = {
     "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
     "font-src 'self' https://fonts.gstatic.com",
     "img-src 'self' data: https:",
-    "connect-src 'self' https://metrics.waldhauser.sk https://cloudflareinsights.com",
+    "connect-src 'self' https://metrics.waldhauser.sk https://casino-api.waldhauser.sk https://cloudflareinsights.com",
     "frame-src 'self' https://www.meteoblue.com",
     'upgrade-insecure-requests',
   ].join('; '),

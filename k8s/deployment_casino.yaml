@@ -1,0 +1,88 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: casino-api
+  namespace: apps
+  labels:
+    app: casino-api
+    version: 0.0.0
+spec:
+  # One is enough. Money, rounds and locked names are in MongoDB, so two may overlap during an update.
+  replicas: 1
+  selector:
+    matchLabels:
+      app: casino-api
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  template:
+    metadata:
+      labels:
+        app: casino-api
+        version: 0.0.0
+    spec:
+      automountServiceAccountToken: false
+      nodeSelector:
+        power: low
+      imagePullSecrets:
+        - name: harbor-credentials
+      containers:
+        - name: casino-api
+          # 0.0.0 was never built, the first release writes a real version here.
+          image: harbor.waldoserver.top/cloud/casino-api:0.0.0
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 5000
+              protocol: TCP
+          env:
+            # The secret is created by hand and never lives in git, see casino-server/README.md.
+            - name: MONGODB_URI
+              valueFrom:
+                secretKeyRef:
+                  name: casino-secrets
+                  key: MONGODB_URI
+            - name: JWT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: casino-secrets
+                  key: JWT_SECRET
+            - name: PIN_PEPPER
+              valueFrom:
+                secretKeyRef:
+                  name: casino-secrets
+                  key: PIN_PEPPER
+          resources:
+            requests:
+              cpu: 64m
+              memory: 128Mi
+            # Checking one PIN takes about 32 MB for a moment.
+            limits:
+              cpu: 500m
+              memory: 384Mi
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: 5000
+            initialDelaySeconds: 10
+            periodSeconds: 15
+            timeoutSeconds: 5
+            failureThreshold: 3
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: 5000
+            initialDelaySeconds: 3
+            periodSeconds: 5
+            timeoutSeconds: 5
+            failureThreshold: 3
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            runAsNonRoot: true
+            capabilities:
+              drop: ["ALL"]
+            seccompProfile:
+              type: RuntimeDefault
+      terminationGracePeriodSeconds: 30
