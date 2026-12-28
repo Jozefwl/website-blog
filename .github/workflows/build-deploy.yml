@@ -32,15 +32,42 @@ concurrency:
   group: release
 
 jobs:
-  test-frontend:
-    uses: ./.github/workflows/tests-frontend.yml
-  test-backend:
-    uses: ./.github/workflows/tests-backend.yml
-  test-casino:
-    uses: ./.github/workflows/tests-casino.yml
+  # Everything runs on our own runner. The repository is public, so this workflow must never start
+  # by itself on a pull request: a stranger's code would run inside our cluster.
+  test:
+    runs-on: [self-hosted, k8s]
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      # The website is built first, some of its tests read the built files.
+      - name: Test website
+        run: |
+          npm ci
+          npm run build
+          npm test
+
+      - name: Test backend
+        working-directory: server
+        run: |
+          npm ci
+          npm test
+
+      # Downloads a MongoDB for the tests, it never touches the real one.
+      - name: Test casino
+        working-directory: casino-server
+        run: |
+          npm ci
+          npm test
 
   release:
-    needs: [test-frontend, test-backend, test-casino]
+    needs: test
     runs-on: [self-hosted, k8s]
     # The built-in GITHUB_TOKEN is enough for the commit, the tag and the release.
     permissions:

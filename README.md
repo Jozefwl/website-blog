@@ -1,8 +1,5 @@
 # Website-Blog
 
-[![Frontend tests](https://img.shields.io/github/actions/workflow/status/Jozefwl/website-blog/tests-frontend.yml?branch=main&style=for-the-badge&logo=githubactions&logoColor=white&label=frontend%20tests)](https://github.com/Jozefwl/website-blog/actions/workflows/tests-frontend.yml)
-[![Backend tests](https://img.shields.io/github/actions/workflow/status/Jozefwl/website-blog/tests-backend.yml?branch=main&style=for-the-badge&logo=githubactions&logoColor=white&label=backend%20tests)](https://github.com/Jozefwl/website-blog/actions/workflows/tests-backend.yml)
-[![Casino tests](https://img.shields.io/github/actions/workflow/status/Jozefwl/website-blog/tests-casino.yml?branch=main&style=for-the-badge&logo=githubactions&logoColor=white&label=casino%20tests)](https://github.com/Jozefwl/website-blog/actions/workflows/tests-casino.yml)
 [![Node.js](https://img.shields.io/badge/node.js-339933?style=for-the-badge&logo=nodedotjs&logoColor=white)](https://nodejs.org/)
 [![npm](https://img.shields.io/badge/npm-CB3837?style=for-the-badge&logo=npm&logoColor=white)](https://www.npmjs.com/)
 [![React](https://img.shields.io/badge/react-61DAFB?style=for-the-badge&logo=react&logoColor=white)](https://react.dev/)
