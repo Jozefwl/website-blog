@@ -2,6 +2,7 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { act } from '@testing-library/react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { chips, click, cycle, flush, renderCasino as renderPage } from '../test/casino.jsx';
+import { slotRandoms } from '../test/slotRandoms.js';
 import { stackedRandoms } from '../test/stackDeck.js';
 
 vi.mock('motion/react', async (importOriginal) => ({ ...(await importOriginal()), useReducedMotion: () => true }));
@@ -139,7 +140,7 @@ describe('when things go wrong', () => {
   });
 
   test('a lost answer is not bet again: the page asks how things stand', async () => {
-    const { server } = await renderCasino({ rng: cycle([0, 0.4, 0.65]) });
+    const { server } = await renderCasino({ rng: cycle(slotRandoms('led', 'fan', 'drive')) });
     const { act: play } = server.api;
     server.api.act = async (...args) => {
       await play(...args); // booked by the server, but the answer gets lost
@@ -183,7 +184,7 @@ test('cashing out takes the "Double or nothing" offer away', async () => {
   await click(screen.getByRole('button', { name: 'Add funds' }));
   act(() => vi.advanceTimersByTime(5000));
   await click(screen.getByRole('button', { name: 'Cash out from casino' }));
-  type('Amount', '1090');
+  type('Amount', '1040');
   await click(screen.getByRole('button', { name: /^Cash out €/ }));
   act(() => vi.advanceTimersByTime(500));
   await flush();

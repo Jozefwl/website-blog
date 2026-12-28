@@ -1,7 +1,8 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, test, vi } from 'vitest';
-import { chips, click, flush, renderCasino as renderPage, setBet } from '../test/casino.jsx';
+import { slotRandoms } from '../test/slotRandoms.js';
+import { chips, click, cycle, flush, renderCasino as renderPage, setBet } from '../test/casino.jsx';
 import { createRng } from '../lib/casino/rng.js';
 import { slotPayout, spinReels } from '../lib/casino/slots.js';
 import { createDeck, dealerPlay, isBlackjack, settle, shuffle } from '../lib/casino/blackjack.js';
@@ -62,7 +63,7 @@ describe('Casino', () => {
   });
 
   test('the picked bet is on top of every game, and stays when you switch', async () => {
-    await renderCasino({ rng: () => 0, chips: 5000 }); // three LEDs, 10x
+    await renderCasino({ rng: () => 0, chips: 5000 }); // three LEDs, 5x
     await setBet(1000);
     for (const [game, play] of [['Blackjack', 'Deal'], ['Roulette', 'Spin'], ['Slots', 'Spin']]) {
       await click(screen.getByRole('button', { name: game }));
@@ -72,14 +73,14 @@ describe('Casino', () => {
       expect(picker.compareDocumentPosition(button) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     }
     await click(screen.getByRole('button', { name: 'Spin' }));
-    expect(chips()).toBe(5000 - 1000 + 10000);
+    expect(chips()).toBe(5000 - 1000 + 5000);
   });
 
   test('All in bets everything that is left, and nothing at zero', async () => {
-    await renderCasino({ rng: () => 0.999, chips: 7 }); // three screws
+    await renderCasino({ rng: cycle(slotRandoms('screw', 'screw', 'screw')), chips: 7 });
     await setBet('All in');
     await click(screen.getByRole('button', { name: 'Spin' }));
-    expect(chips()).toBe(70000);
+    expect(chips()).toBe(2450);
   });
 
   test('All in with no chips cannot play', async () => {
@@ -282,8 +283,7 @@ describe('Casino', () => {
   test('slots: the legend shows every payout', async () => {
     await renderCasino();
     const legend = screen.getByRole('table', { name: 'Payouts' });
-    for (const text of ['10000x', '100x', '50x', '20x', '10x']) expect(legend).toHaveTextContent(text);
-    expect(legend).toHaveTextContent(/jackpot/i);
+    expect(within(legend).getAllByRole('row').map((row) => row.lastChild.textContent)).toEqual(['350x JACKPOT', '50x', '20x', '10x', '5x', '5x']);
   });
 
   test('slots with motion: reels spin, then the win is paid', async () => {
@@ -299,15 +299,15 @@ describe('Casino', () => {
     expect(chips()).toBe(990 + slotPayout(reels, 10));
   });
 
-  // rng values: 0 -> LED, 0.4 -> FAN, 0.65 -> DRIVE.
   test.each([
-    ['the first two differ', [0, 0.4, 0.4], 1940],
-    ['the first two match, however it ends', [0, 0, 0.4], 3440],
-    ['all three match', [0, 0, 0], 3440],
-  ])('slots: the last reel stops on time when %s', async (_, values, ms) => {
+    ['the first two differ', ['led', 'fan', 'fan'], 1940],
+    ['the first two match, however it ends', ['led', 'led', 'fan'], 3440],
+    ['all three match', ['led', 'led', 'led'], 3440],
+  ])('slots: the last reel stops on time when %s', async (_, symbols, ms) => {
     motionState.reduce = false;
     vi.useFakeTimers();
-    const rng = vi.fn(() => values[(rng.mock.calls.length - 1) % 3]);
+    const values = slotRandoms(...symbols);
+    const rng = vi.fn(cycle(values));
     await renderCasino({ rng });
     await click(screen.getByRole('button', { name: 'Spin' }));
     await tick(ms - 1);
@@ -315,8 +315,8 @@ describe('Casino', () => {
     expect(screen.getByRole('button', { name: 'Spinning…' })).toBeDisabled();
     expect(screen.queryByText(/chips$|No match/)).toBeNull(); // nothing gives the result away
     await tick(1);
-    expect(chips()).toBe(values[2] === 0 ? 1090 : 990);
-    expect(rng).toHaveBeenCalledTimes(3); // the extra rows never use the game's rng
+    expect(chips()).toBe(symbols[2] === 'led' ? 1040 : 990);
+    expect(rng).toHaveBeenCalledTimes(values.length); // the extra rows never use the game's rng
   });
 
   test('slots: the middle row shows what was drawn', async () => {

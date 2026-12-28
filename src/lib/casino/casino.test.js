@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { createRng } from './rng.js';
-import { SLOT_PAYTABLE, SLOT_SYMBOLS, expectedSlotReturn, slotPayout, spinReels } from './slots.js';
+import { SLOT_CHANCES, SLOT_PAYTABLE, SLOT_SYMBOLS, SLOT_WEIGHTS, expectedSlotReturn, slotPayout, spinReels } from './slots.js';
 import { canSplit, createDeck, dealerPlay, handValue, isBlackjack, settle, shuffle } from './blackjack.js';
 import { flipCoin } from './coin.js';
 import { WHEEL_ORDER, colorOf, pocketAngle, roulettePayout, spinWheel, tablePayout } from './roulette.js';
@@ -22,12 +22,12 @@ describe('rng', () => {
 
 describe('slots', () => {
   test.each([
-    [['screw', 'screw', 'screw'], 100000], // jackpot 10000x
-    [['cpu', 'cpu', 'cpu'], 1000], // 100x
-    [['ram', 'ram', 'ram'], 500], // 50x
-    [['drive', 'drive', 'drive'], 200], // 20x
-    [['fan', 'fan', 'fan'], 100], // 10x
-    [['led', 'led', 'led'], 100], // 10x
+    [['screw', 'screw', 'screw'], 3500], // jackpot 350x
+    [['cpu', 'cpu', 'cpu'], 500], // 50x
+    [['ram', 'ram', 'ram'], 200], // 20x
+    [['drive', 'drive', 'drive'], 100], // 10x
+    [['fan', 'fan', 'fan'], 50], // 5x
+    [['led', 'led', 'led'], 50], // 5x
     [['cpu', 'cpu', 'fan'], 0], // pairs pay nothing
     [['cpu', 'ram', 'fan'], 0],
   ])('%j with bet 10 pays %d', (reels, expected) => {
@@ -36,12 +36,12 @@ describe('slots', () => {
 
   test('the legend lists every winning line with its multiplier', () => {
     expect(SLOT_PAYTABLE.map(({ symbol, multiplier }) => [symbol, multiplier])).toEqual([
-      ['screw', 10000],
-      ['cpu', 100],
-      ['ram', 50],
-      ['drive', 20],
-      ['fan', 10],
-      ['led', 10],
+      ['screw', 350],
+      ['cpu', 50],
+      ['ram', 20],
+      ['drive', 10],
+      ['fan', 5],
+      ['led', 5],
     ]);
   });
 
@@ -51,17 +51,46 @@ describe('slots', () => {
     for (const s of reels) expect(SLOT_SYMBOLS).toContain(s);
   });
 
-  test('the screw is rare and the LED is common', () => {
-    const rng = createRng(99);
-    const counts = Object.fromEntries(SLOT_SYMBOLS.map((s) => [s, 0]));
-    for (let i = 0; i < 20000; i += 1) counts[spinReels(rng)[0]] += 1;
-    expect(counts.screw / 20000).toBeLessThan(0.04);
-    expect(counts.led / 20000).toBeGreaterThan(0.25);
+  test('chances of a win: 5x and 10x 5% together, 20x and 50x 1% together, jackpot 0.2%', () => {
+    const chance = (...symbols) => symbols.reduce((sum, s) => sum + SLOT_CHANCES[s], 0);
+    expect(chance('led', 'fan', 'drive')).toBeCloseTo(0.05, 10);
+    expect(chance('ram', 'cpu')).toBeCloseTo(0.01, 10);
+    expect(chance('screw')).toBe(0.002);
   });
 
-  test('the house keeps an edge (average payback below the bet)', () => {
-    expect(expectedSlotReturn()).toBeLessThan(1);
-    expect(expectedSlotReturn()).toBeGreaterThan(0.7);
+  test('spins really come out like that', () => {
+    const SPINS = 200_000;
+    const rng = createRng(99);
+    const wins = Object.fromEntries(SLOT_SYMBOLS.map((s) => [s, 0]));
+    for (let i = 0; i < SPINS; i += 1) {
+      const [a, b, c] = spinReels(rng);
+      if (a === b && b === c) wins[a] += 1;
+    }
+    const share = (...symbols) => symbols.reduce((sum, s) => sum + wins[s], 0) / SPINS;
+    expect(share('led', 'fan', 'drive')).toBeCloseTo(0.05, 2);
+    expect(Math.abs(share('ram', 'cpu') - 0.01)).toBeLessThan(0.001);
+    expect(Math.abs(share('screw') - 0.002)).toBeLessThan(0.0005);
+  });
+
+  test('a loss is never staged: matching pairs come up as often as the parts themselves allow', () => {
+    const SPINS = 200_000;
+    const rng = createRng(7);
+    const share = (s) => SLOT_WEIGHTS[s] / 100;
+    const sum = (power) => SLOT_SYMBOLS.reduce((total, s) => total + share(s) ** power, 0);
+    const expected = (sum(2) - sum(3)) / (1 - sum(3)); // the first two match, given that all three do not
+    let losses = 0;
+    let pairs = 0;
+    for (let i = 0; i < SPINS; i += 1) {
+      const [a, b, c] = spinReels(rng);
+      if (a === b && b === c) continue;
+      losses += 1;
+      if (a === b) pairs += 1;
+    }
+    expect(Math.abs(pairs / losses - expected)).toBeLessThan(0.005);
+  });
+
+  test('the average payback of a bet', () => {
+    expect(expectedSlotReturn()).toBeCloseTo(1.25, 10);
   });
 });
 

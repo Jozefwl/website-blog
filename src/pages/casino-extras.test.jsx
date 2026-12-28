@@ -1,6 +1,7 @@
 import { act, fireEvent, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { chips, click, cycle, flush, renderCasino as renderPage } from '../test/casino.jsx';
+import { slotRandoms } from '../test/slotRandoms.js';
 import { stackedRandoms } from '../test/stackDeck.js';
 
 vi.mock('../hooks/useServiceStatus.js', () => ({ useServiceStatus: () => ({ summary: null, error: null }) }));
@@ -19,10 +20,9 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-// rng() = 0 -> slots: LED, LED, LED (10x win); coin: heads.
+// rng() = 0 -> slots: LED, LED, LED (5x win); coin: heads.
 const winRng = () => 0;
-// Cycles LED, FAN, DRIVE -> never a match.
-const loseRng = () => cycle([0, 0.4, 0.65]);
+const loseRng = () => cycle(slotRandoms('led', 'fan', 'drive'));
 
 const renderCasino = (options) => renderPage(Casino, options);
 const tick = async (ms) => {
@@ -53,10 +53,10 @@ describe('slots autospin', () => {
     await renderCasino({ rng: winRng });
     const auto = screen.getByRole('button', { name: 'Auto spin' });
     await click(auto);
-    expect(chips()).toBe(1090);
+    expect(chips()).toBe(1040);
     expect(auto).toHaveAttribute('aria-pressed', 'false');
     await tick(5000);
-    expect(chips()).toBe(1090); // no further spins
+    expect(chips()).toBe(1040); // no further spins
     expect(screen.getByText('Double or nothing?')).toBeInTheDocument();
   });
 
@@ -87,7 +87,7 @@ describe('confetti', () => {
   test('three screws get the jackpot', async () => {
     motionState.reduce = false;
     vi.useFakeTimers();
-    await renderCasino({ rng: () => 0.999 });
+    await renderCasino({ rng: cycle(slotRandoms('screw', 'screw', 'screw')) });
     await click(screen.getByRole('button', { name: 'Spin' }));
     await tick(4000);
     expect(effects.win.mock.calls).toEqual([['jackpot']]);
@@ -106,7 +106,7 @@ describe('confetti', () => {
     vi.useFakeTimers();
     await renderCasino({ rng: winRng });
     await click(screen.getByRole('button', { name: 'Spin' }));
-    expect(chips()).toBe(1090);
+    expect(chips()).toBe(1040);
     expect(effects.win).not.toHaveBeenCalled();
   });
 
@@ -116,9 +116,9 @@ describe('confetti', () => {
     await renderCasino({ rng: winRng });
     await click(screen.getByRole('button', { name: 'Spin' }));
     await click(screen.getByRole('button', { name: 'Blackjack' }));
-    expect(chips()).toBe(1090);
+    expect(chips()).toBe(1040);
     await tick(10000);
-    expect(chips()).toBe(1090);
+    expect(chips()).toBe(1040);
     expect(effects.win).not.toHaveBeenCalled();
   });
 });
@@ -128,7 +128,7 @@ describe('double or nothing', () => {
     vi.useFakeTimers();
     await renderCasino({ rng: winRng });
     await click(screen.getByRole('button', { name: 'Spin' }));
-    expect(chips()).toBe(1090); // won 100 on a 10 bet: 90 profit
+    expect(chips()).toBe(1040); // won 50 on a 10 bet: 40 profit
   }
 
   test('every win asks "Double or nothing?" under the result', async () => {
@@ -136,7 +136,7 @@ describe('double or nothing', () => {
     expect(screen.getByText('Double or nothing?')).toBeInTheDocument();
     await click(screen.getByRole('button', { name: 'No' }));
     expect(screen.queryByText('Double or nothing?')).toBeNull();
-    expect(chips()).toBe(1090);
+    expect(chips()).toBe(1040);
   });
 
   test('yes opens a coin flip; calling it right doubles the win', async () => {
@@ -147,7 +147,7 @@ describe('double or nothing', () => {
     await click(within(dialog).getByRole('button', { name: 'Heads' })); // rng 0 -> heads
     await tick(3000);
     expect(within(dialog).getByRole('status')).toHaveTextContent(/heads/i);
-    expect(chips()).toBe(1180);
+    expect(chips()).toBe(1080);
     await click(within(dialog).getByRole('button', { name: 'Close' }));
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(screen.queryByText('Double or nothing?')).toBeNull(); // one gamble per win
@@ -166,7 +166,7 @@ describe('double or nothing', () => {
     await click(screen.getByRole('button', { name: 'Spin' }));
     // still a win (rng 0), so a fresh offer, but there is only ever one on screen
     expect(screen.getAllByText('Double or nothing?')).toHaveLength(1);
-    expect(chips()).toBe(1180);
+    expect(chips()).toBe(1080);
   });
 });
 

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { after, before, beforeEach, describe, test } from 'node:test';
 import { createDeck, shuffle } from '../../src/lib/casino/blackjack.js';
 import { createRng } from '../../src/lib/casino/rng.js';
+import { slotRandoms } from '../../src/test/slotRandoms.js';
 import { stackedRandoms } from '../../src/test/stackDeck.js';
 import { newPlayer, startTestApp } from './helpers.js';
 
@@ -10,7 +11,7 @@ before(async () => { app = await startTestApp(); });
 after(() => app.close());
 beforeEach(() => { app.world.random = null; });
 
-// The next random numbers, repeated. Slots: 0 = LED, 0.4 = FAN, 0.999 = screw. Coin: below 0.5 = heads.
+// The next random numbers, repeated. Slots: 0 = three LEDs. Coin: below 0.5 = heads.
 const random = (...values) => {
   let i = 0;
   app.world.random = () => values[i++ % values.length];
@@ -31,21 +32,21 @@ describe('slots', () => {
     random(0);
     const { status, body } = await player.act('/slots', { bet: 10 });
     assert.equal(status, 200);
-    assert.deepEqual(body.result, { symbols: ['led', 'led', 'led'], returned: 100, profit: 90 });
-    assert.deepEqual(body.me, { name: player.name, chips: 1090, bank: 10000, score: 90, offer: 90, round: null });
+    assert.deepEqual(body.result, { symbols: ['led', 'led', 'led'], returned: 50, profit: 40 });
+    assert.deepEqual(body.me, { name: player.name, chips: 1040, bank: 10000, score: 40, offer: 40, round: null });
     assert.deepEqual(await player.me(), body.me);
   });
 
   test('a loss counts too', async () => {
     const player = await newPlayer(app);
-    random(0, 0.4, 0);
+    random(...slotRandoms('led', 'fan', 'led'));
     const { body } = await player.act('/slots', { bet: 1000 });
     assert.deepEqual([body.result.profit, body.me.chips, body.me.score, body.me.offer], [-1000, 0, -1000, null]);
   });
 
   test('two spins at once with chips for one: the second is refused', async () => {
     const player = await newPlayer(app, { chips: 100 });
-    random(0, 0.4, 0.7);
+    random(...slotRandoms('led', 'fan', 'drive'));
     const answers = await Promise.all(Array.from({ length: 6 }, () => player.act('/slots', { bet: 100 })));
     assert.deepEqual(answers.map((r) => r.status).sort(), [200, 400, 400, 400, 400, 400]);
     assert.equal(answers.find((r) => r.status === 400).body.error, 'not_enough_chips');
@@ -55,7 +56,7 @@ describe('slots', () => {
 
   test('spins at once that can all be paid are all counted', async () => {
     const player = await newPlayer(app);
-    random(0, 0.4, 0.7);
+    random(...slotRandoms('led', 'fan', 'drive'));
     const answers = await Promise.all(Array.from({ length: 5 }, () => player.act('/slots', { bet: 10 })));
     assert.ok(answers.every((r) => r.status === 200));
     assert.equal((await player.me()).chips, 950);
@@ -220,19 +221,19 @@ describe('double or nothing', () => {
   const winner = async () => {
     const player = await newPlayer(app);
     random(0);
-    await player.act('/slots', { bet: 10 }); // 90 profit
+    await player.act('/slots', { bet: 10 }); // 40 profit
     return player;
   };
 
   test('right doubles the win, wrong takes it, both count, and only once', async () => {
     const lucky = await winner();
     const won = (await lucky.act('/double', { side: 'heads' })).body;
-    assert.deepEqual(won.result, { side: 'heads', profit: 90 });
-    assert.deepEqual([won.me.chips, won.me.score, won.me.offer], [1180, 180, null]);
+    assert.deepEqual(won.result, { side: 'heads', profit: 40 });
+    assert.deepEqual([won.me.chips, won.me.score, won.me.offer], [1080, 80, null]);
     assert.equal((await lucky.act('/double', { side: 'heads' })).body.error, 'not_now');
     const unlucky = await winner();
     const lost = (await unlucky.act('/double', { side: 'tails' })).body;
-    assert.deepEqual([lost.result.profit, lost.me.chips, lost.me.score], [-90, 1000, 0]);
+    assert.deepEqual([lost.result.profit, lost.me.chips, lost.me.score], [-40, 1000, 0]);
   });
 
   test('cashing chips out ends the offer, so nobody flips without risk', async () => {
@@ -244,7 +245,7 @@ describe('double or nothing', () => {
   test('adding chips keeps the offer, the next round ends it, a wrong side does not use it up', async () => {
     const player = await winner();
     assert.equal((await player.act('/double', { side: 'edge' })).status, 400);
-    assert.equal((await player.act('/pay', { direction: 'in', amount: 1 })).body.me.offer, 90);
+    assert.equal((await player.act('/pay', { direction: 'in', amount: 1 })).body.me.offer, 40);
     stackDeck('10♠', '10♥', '5♦', '7♣');
     assert.equal((await player.act('/blackjack/deal', { bet: 10 })).body.me.offer, null);
   });
@@ -286,7 +287,7 @@ test('real wins and losses reach the public lists', async () => {
   random(0);
   await player.act('/slots', { bet: 10 });
   const { winners } = (await app.request('GET', '/leaderboard')).body;
-  assert.deepEqual(winners[0], { name: player.name, score: 5e12 + 90 });
+  assert.deepEqual(winners[0], { name: player.name, score: 5e12 + 40 });
 });
 
 test('the rules are the same as on the website', async () => {
