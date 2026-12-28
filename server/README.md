@@ -89,7 +89,7 @@ spec:
     spec:
       containers:
       - name: metrics-api
-        image: harbor.waldoserver.top/cloud/metrics-api:1.0.2.2
+        image: <registry>/metrics-api:<version>
         env:
         - name: PROMETHEUS_URL
           value: "http://prometheus.monitoring:9090"

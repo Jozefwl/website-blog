@@ -1,0 +1,30 @@
+name: Backend tests
+
+# On GitHub's own machines, not on our runner: the repository is public, and a pull request
+# from a stranger would otherwise run its code inside our cluster.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  # The release runs the same tests first.
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+      - run: npm ci
+      - run: npm test

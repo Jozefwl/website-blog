@@ -1,56 +1,109 @@
 name: Build and Deploy
 
+# Website, metrics backend and casino share one version, major.minor.patch, counted from k8s/deployment_*.yaml.
+# For 1.5.4:
+#   nothing checked -> 1.5.5
+#   minor           -> 1.6.0
+#   major           -> 2.0.0
+#   major and minor -> 2.1.0
 on:
   workflow_dispatch:
     inputs:
-      frontend_version:
-        description: "Frontend version (package.json + k8s image tag)"
-        required: true
-      backend_version:
-        description: "Backend version (server/package.json + k8s image tag)"
-        required: true
+      minor:
+        description: "Raise the minor version (new features)"
+        type: boolean
+        default: false
+      major:
+        description: "Raise the major version (big change)"
+        type: boolean
+        default: false
 
 env:
   REGISTRY: harbor.waldoserver.top
   FE_IMAGE: harbor.waldoserver.top/cloud/website-blog
   BE_IMAGE: harbor.waldoserver.top/cloud/metrics-api
+  CASINO_IMAGE: harbor.waldoserver.top/cloud/casino-api
 
 permissions:
-  contents: write
+  contents: read
+
+# Two runs at once would count the same version, so the second one waits.
+concurrency:
+  group: release
 
 jobs:
-  release:
-    runs-on: [self-hosted, k8s]
+  test-frontend:
+    uses: ./.github/workflows/tests-frontend.yml
+  test-backend:
+    uses: ./.github/workflows/tests-backend.yml
+  test-casino:
+    uses: ./.github/workflows/tests-casino.yml
 
+  release:
+    needs: [test-frontend, test-backend, test-casino]
+    runs-on: [self-hosted, k8s]
+    # The built-in GITHUB_TOKEN is enough for the commit, the tag and the release.
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
+        with:
+          # The newest state of the branch, also when this run waited for another release.
+          ref: ${{ github.ref_name }}
 
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
 
-      - name: Update package.json versions
+      - name: Compute version
+        env:
+          MINOR_UP: ${{ inputs.minor }}
+          MAJOR_UP: ${{ inputs.major }}
         run: |
-          npm version ${{ inputs.frontend_version }} --no-git-tag-version --allow-same-version
-          npm version ${{ inputs.backend_version }} --no-git-tag-version --allow-same-version --prefix server
+          # The highest of them, in case they ever differ.
+          CURRENT=$(yq '.metadata.labels.version' k8s/deployment_fe.yaml k8s/deployment_be.yaml k8s/deployment_casino.yaml | grep -v '^---$' | sort -V | tail -n 1)
+          if ! [[ "$CURRENT" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Wrong version in k8s/deployment_*.yaml: $CURRENT"
+            exit 1
+          fi
+          IFS=. read -r MAJOR MINOR PATCH <<< "$CURRENT"
 
-      - name: Sync lockfiles
+          if [ "$MAJOR_UP" = "true" ]; then
+            MAJOR=$((MAJOR + 1))
+            MINOR=0
+            PATCH=0
+          fi
+          if [ "$MINOR_UP" = "true" ]; then
+            MINOR=$((MINOR + 1))
+            PATCH=0
+          fi
+          if [ "$MAJOR_UP" != "true" ] && [ "$MINOR_UP" != "true" ]; then
+            PATCH=$((PATCH + 1))
+          fi
+          VERSION="$MAJOR.$MINOR.$PATCH"
+
+          # A released version is never overwritten.
+          if [ -n "$(git ls-remote --tags origin "refs/tags/v$VERSION")" ]; then
+            echo "::error::Version v$VERSION already exists."
+            exit 1
+          fi
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          echo "Version: $CURRENT -> $VERSION" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Update versions
         run: |
-          npm install --package-lock-only --ignore-scripts
-          npm install --package-lock-only --ignore-scripts --prefix server
+          npm version "$VERSION" --no-git-tag-version --allow-same-version
+          npm version "$VERSION" --no-git-tag-version --allow-same-version --prefix server
+          npm version "$VERSION" --no-git-tag-version --allow-same-version --prefix casino-server
 
-      - name: Update k8s manifests
-        run: |
-          FE=${{ inputs.frontend_version }}
-          BE=${{ inputs.backend_version }}
-
-          yq -i ".metadata.labels.version = \"$FE\"" k8s/deployment_fe.yaml
-          yq -i ".spec.template.metadata.labels.version = \"$FE\"" k8s/deployment_fe.yaml
-          yq -i ".spec.template.spec.containers[0].image = \"${{ env.FE_IMAGE }}:$FE\"" k8s/deployment_fe.yaml
-
-          yq -i ".metadata.labels.version = \"$BE\"" k8s/deployment_be.yaml
-          yq -i ".spec.template.metadata.labels.version = \"$BE\"" k8s/deployment_be.yaml
-          yq -i ".spec.template.spec.containers[0].image = \"${{ env.BE_IMAGE }}:$BE\"" k8s/deployment_be.yaml
+          set_version() {
+            IMAGE="$2:$VERSION" yq -i '.metadata.labels.version = strenv(VERSION)
+              | .spec.template.metadata.labels.version = strenv(VERSION)
+              | .spec.template.spec.containers[0].image = strenv(IMAGE)' "$1"
+          }
+          set_version k8s/deployment_fe.yaml "$FE_IMAGE"
+          set_version k8s/deployment_be.yaml "$BE_IMAGE"
+          set_version k8s/deployment_casino.yaml "$CASINO_IMAGE"
 
       - name: Log in to Harbor
         uses: docker/login-action@v3
@@ -61,18 +114,42 @@ jobs:
 
       - name: Build and push frontend
         run: |
-          docker build --platform linux/amd64 -t ${{ env.FE_IMAGE }}:${{ inputs.frontend_version }} -f Dockerfile .
-          docker push ${{ env.FE_IMAGE }}:${{ inputs.frontend_version }}
+          docker build --platform linux/amd64 -t "$FE_IMAGE:$VERSION" -f Dockerfile .
+          docker push "$FE_IMAGE:$VERSION"
 
       - name: Build and push backend
         run: |
-          docker build --platform linux/amd64 -t ${{ env.BE_IMAGE }}:${{ inputs.backend_version }} -f server/Dockerfile server/
-          docker push ${{ env.BE_IMAGE }}:${{ inputs.backend_version }}
+          docker build --platform linux/amd64 -t "$BE_IMAGE:$VERSION" -f server/Dockerfile server/
+          docker push "$BE_IMAGE:$VERSION"
+
+      # From the root of the repository, it shares the rules of the games with the website.
+      - name: Build and push casino
+        run: |
+          docker build --platform linux/amd64 -t "$CASINO_IMAGE:$VERSION" -f casino-server/Dockerfile .
+          docker push "$CASINO_IMAGE:$VERSION"
 
       - name: Commit and push for ArgoCD
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add package.json package-lock.json server/package.json server/package-lock.json k8s/deployment_fe.yaml k8s/deployment_be.yaml
-          git commit -m "GH Actions - Release FE ${{ inputs.frontend_version }}, Release BE ${{ inputs.backend_version }}"
+          git add package.json package-lock.json server/package.json server/package-lock.json casino-server/package.json casino-server/package-lock.json k8s/deployment_fe.yaml k8s/deployment_be.yaml k8s/deployment_casino.yaml
+          git commit -m "GH Actions - Release $VERSION"
           git push
+
+      # The release also makes the tag, on the commit that deployed this version. GitHub adds the list of changes.
+      # No addresses of images here: this page is public, the registry project is private.
+      - name: Create GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          export SHA=$(git rev-parse HEAD)
+          node -e '
+            const { VERSION, SHA } = process.env;
+            console.log(JSON.stringify({ tag_name: `v${VERSION}`, target_commitish: SHA, name: `v${VERSION}`, generate_release_notes: true }));
+          ' > "$RUNNER_TEMP/release.json"
+          curl -fsS -X POST \
+            -H "Authorization: Bearer $GH_TOKEN" \
+            -H "Accept: application/vnd.github+json" \
+            "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/releases" \
+            -d @"$RUNNER_TEMP/release.json" > /dev/null
+          echo "Release: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/tag/v$VERSION" >> "$GITHUB_STEP_SUMMARY"
